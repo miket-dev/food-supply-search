@@ -1,0 +1,15 @@
+{
+  "name": "@fss/db",
+  "private": true,
+  "description": "Prisma schema and migrations: the only owner of the database schema.",
+  "scripts": {
+    "migrate": "prisma migrate dev",
+    "deploy": "prisma migrate deploy",
+    "studio": "prisma studio",
+    "validate": "prisma validate"
+  },
+  "devDependencies": {
+    "dotenv": "18.0.10",
+    "prisma": "7.10.1"
+  }
+}

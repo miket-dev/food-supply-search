@@ -1,0 +1,26 @@
+# Downloaded datasets (large, re-downloadable; see docs/sources/)
+data/
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local notes for discussion with the PO (not shared via git)
+PO-DISCUSS.md

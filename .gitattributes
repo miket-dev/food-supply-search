@@ -1,0 +1,9 @@
+# Default: let git normalise text files
+* text=auto
+
+# Files that run on Linux (VPS) must keep LF (lessons.md #10)
+*.sh text eol=lf
+*.service text eol=lf
+*.py text eol=lf
+deploy/** text eol=lf
+Dockerfile text eol=lf

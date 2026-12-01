@@ -1,0 +1,143 @@
+// The only owner of the database schema. Python (scraper/) reads and writes these tables
+// but never creates or migrates them. Tables and columns are snake_case (@@map / @map)
+// so that SQL from Python stays readable.
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// UL: legal entity; IP: individual entrepreneur; KFH: head of a peasant farm (registered like an IP).
+enum EntityType {
+  UL
+  IP
+  KFH
+
+  @@map("entity_type")
+}
+
+/// How a company matched the food-wholesale filter (ОКВЭД 46.3x except 46.35, declared codes).
+/// main: main code; extra: only an additional code; none: matched in an earlier import, not any more.
+enum OkvedMatch {
+  main
+  extra
+  none
+
+  @@map("okved_match")
+}
+
+/// declared: codes the business declared (СвОКВЭД); reported: codes from statistical reporting (СвОКВЭДотч).
+enum OkvedKind {
+  declared
+  reported
+
+  @@map("okved_kind")
+}
+
+enum ImportStatus {
+  running
+  success
+  failed
+
+  @@map("import_status")
+}
+
+/// One run of an importer over one source file. Every company points at the run that last saw it.
+model ImportRun {
+  id            Int          @id @default(autoincrement())
+  /// Source key, e.g. "rmsp" (see docs/sources/README.md)
+  source        String
+  sourceUrl     String       @map("source_url")
+  archiveName   String       @map("archive_name")
+  /// Date the source data is as of (registry date)
+  dataDate      DateTime     @map("data_date") @db.Date
+  schemaVersion String       @map("schema_version")
+  options       Json         @default("{}")
+  status        ImportStatus
+  startedAt     DateTime     @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt    DateTime?    @map("finished_at") @db.Timestamptz
+  docsRead      Int          @default(0) @map("docs_read")
+  matched       Int          @default(0)
+  inserted      Int          @default(0)
+  updated       Int          @default(0)
+  leftRegistry  Int          @default(0) @map("left_registry")
+  error         String?
+
+  companies Company[]
+
+  @@map("import_runs")
+}
+
+model Company {
+  id              Int        @id @default(autoincrement())
+  /// 10 digits for UL, 12 for IP / KFH
+  inn             String     @unique @db.VarChar(12)
+  entityType      EntityType @map("entity_type")
+  /// ОГРН (UL) or ОГРНИП (IP / KFH)
+  ogrn            String?    @db.VarChar(15)
+  /// Full name; for IP / KFH "ИП Фамилия Имя Отчество" (no separate name fields, see PO-DISCUSS.md #2)
+  nameFull        String     @map("name_full")
+  nameShort       String?    @map("name_short")
+  regionCode      String?    @map("region_code") @db.VarChar(2)
+  region          String?
+  district        String?
+  city            String?
+  locality        String?
+  /// КатСубМСП: 1 micro, 2 small, 3 medium
+  mspCategory     Int?       @map("msp_category") @db.SmallInt
+  mspIncludedAt   DateTime?  @map("msp_included_at") @db.Date
+  isNewMsp        Boolean    @default(false) @map("is_new_msp")
+  /// ССЧР: average headcount, null when the registry has none
+  employees       Int?
+  okvedMain       String?    @map("okved_main") @db.VarChar(8)
+  okvedMainName   String?    @map("okved_main_name")
+  okvedMatch      OkvedMatch @map("okved_match")
+  inMspRegistry   Boolean    @default(true) @map("in_msp_registry")
+  /// Activity from accounting data (FS-2, revexp): true if revenue for the last reported year > 0,
+  /// false if 0, null if no data (no report, new company, or IP / KFH). Raw sums are not kept.
+  isActive        Boolean?   @map("is_active")
+  /// Registry dates (not wall-clock): first and last archive the company was seen in
+  firstSeenAt     DateTime   @map("first_seen_at") @db.Date
+  lastSeenAt      DateTime   @map("last_seen_at") @db.Date
+  lastImportRunId Int        @map("last_import_run_id")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime   @default(now()) @map("updated_at") @db.Timestamptz
+
+  lastImportRun ImportRun        @relation(fields: [lastImportRunId], references: [id])
+  okveds        CompanyOkved[]
+  products      CompanyProduct[]
+
+  @@index([regionCode])
+  @@index([okvedMain])
+  @@index([okvedMatch, entityType])
+  @@index([isActive])
+  @@map("companies")
+}
+
+model CompanyOkved {
+  companyId Int       @map("company_id")
+  kind      OkvedKind
+  code      String    @db.VarChar(8)
+  name      String?
+  isMain    Boolean   @map("is_main")
+  version   String?   @db.VarChar(4)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, kind, code])
+  @@index([code])
+  @@map("company_okveds")
+}
+
+/// Products the business reports making (СвПрод)
+model CompanyProduct {
+  id         Int     @id @default(autoincrement())
+  companyId  Int     @map("company_id")
+  code       String  @db.VarChar(20)
+  name       String
+  innovative Boolean @default(false)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("company_products")
+}

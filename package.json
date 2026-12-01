@@ -1,0 +1,15 @@
+{
+  "name": "food-supply-search",
+  "private": true,
+  "description": "Food supplier search prototype (monorepo: apps/db, apps/scraper, apps/web later).",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run migrate -w @fss/db --",
+    "db:deploy": "npm run deploy -w @fss/db",
+    "db:studio": "npm run studio -w @fss/db"
+  }
+}
