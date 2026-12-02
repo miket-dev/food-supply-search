@@ -1,7 +1,7 @@
 {
   "name": "food-supply-search",
   "private": true,
-  "description": "Food supplier search prototype (monorepo: apps/db, apps/scraper, apps/web later).",
+  "description": "Food supplier search prototype (monorepo: apps/db, apps/scraper, apps/web).",
   "workspaces": [
     "apps/*"
   ],
@@ -10,6 +10,11 @@
     "db:down": "docker compose down",
     "db:migrate": "npm run migrate -w @fss/db --",
     "db:deploy": "npm run deploy -w @fss/db",
-    "db:studio": "npm run studio -w @fss/db"
+    "db:generate": "npm run generate -w @fss/db",
+    "db:studio": "npm run studio -w @fss/db",
+    "web:dev": "npm run db:generate && npm run dev -w @fss/web",
+    "web:build": "npm run db:generate && npm run build -w @fss/web",
+    "web:start": "npm run start -w @fss/web",
+    "web:check": "npm run db:generate && npm run lint -w @fss/web && npm run typecheck -w @fss/web && npm run test -w @fss/web"
   }
 }

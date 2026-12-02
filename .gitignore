@@ -9,6 +9,14 @@ data/
 # Node
 node_modules/
 
+# Generated Prisma Client (npm run db:generate)
+apps/db/generated/
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
 # Python
 .venv/
 __pycache__/

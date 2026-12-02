@@ -1,12 +1,20 @@
 {
   "name": "@fss/db",
   "private": true,
-  "description": "Prisma schema and migrations: the only owner of the database schema.",
+  "description": "Prisma schema and migrations: the only owner of the database schema. Also builds the Prisma Client used by apps/web.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "migrate": "prisma migrate dev",
     "deploy": "prisma migrate deploy",
+    "generate": "prisma generate",
     "studio": "prisma studio",
     "validate": "prisma validate"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1"
   },
   "devDependencies": {
     "dotenv": "18.0.10",

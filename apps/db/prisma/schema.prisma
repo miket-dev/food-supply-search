@@ -2,6 +2,13 @@
 // but never creates or migrates them. Tables and columns are snake_case (@@map / @map)
 // so that SQL from Python stays readable.
 
+// Prisma Client for apps/web (TypeScript). Generated into apps/db/generated/ (not in git):
+// npm run db:generate. Python never uses it.
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/client"
+}
+
 datasource db {
   provider = "postgresql"
 }

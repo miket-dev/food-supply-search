@@ -67,8 +67,10 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
 
 - Таблицы и колонки в БД — snake_case (`@@map` / `@map`), модели Prisma — PascalCase / camelCase.
   Так SQL из Python остаётся читаемым.
-- Prisma Client пока не генерируется (в схеме нет `generator`): TypeScript-кода ещё нет. Он
-  добавится вместе с Next.js-приложением (`apps/web`).
+- Prisma Client генерируется в `apps/db/generated/client` (в `.gitignore`): `npm run db:generate`
+  после каждого изменения схемы (и после `git pull`). `apps/web` импортирует его из `@fss/db`
+  (`createPrismaClient`, `Prisma`); TypeScript-исходники клиента импортируют друг друга с `.ts`,
+  поэтому в `tsconfig` — `allowImportingTsExtensions`.
 - **У каждой таблицы есть `created_at`** (`timestamptz`, `DEFAULT now()`) — дата создания записи;
   у таблиц, строки которых меняются, — ещё и `updated_at`. Новая таблица без `created_at` — ошибка
   ревью.
@@ -199,3 +201,42 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
 ## Уроки
 
 См. `skills/lessons.md`.
+
+## Веб-приложение (`apps/web`)
+
+Next.js 16 (Turbopack, `cacheComponents`), React 19, Tailwind v4, Vitest. Только чтение базы.
+
+```bash
+npm run web:dev                  # dev-сервер; переменные — из корневого .env (root-env.ts)
+npm run web:check                # generate + lint + typecheck + тесты: перед передачей работы
+npm run web:build                # production-сборка (урок 9: собирать перед передачей)
+```
+
+- **Dev-сервер и сборку из агента запускай через PowerShell**, не Git Bash: из песочницы Bash
+  процесс Turbopack для CSS падает с `0xc0000142`.
+- **Переменные окружения** читаются из корневого `.env` через `process.loadEnvFile`
+  (`root-env.ts`, подключён в `next.config.ts` и `vitest.config.ts`). Нужны `DATABASE_URL`,
+  `APP_ACCESS_PASSWORD`, `APP_SESSION_SECRET` (≥ 32 символа); тестам — `TEST_DATABASE_URL`.
+- **Вход:** общий пароль (todo-FS-6, D2). `src/proxy.ts` проверяет cookie `fss_session`
+  (HMAC от срока действия, ключ — секрет + пароль; смена пароля разлогинивает всех). Без
+  настроенных переменных — 503, а не открытый доступ.
+- **Данные — в серверных компонентах** (`src/lib/search.ts`, `supplier.ts`, `server-only`),
+  SQL — `$queryRaw` с `Prisma.sql` (параметры, никакой склейки строк). Всё, что зависит от
+  текущего времени (свежесть, «N дней назад»), идёт после `await connection()` и внутри
+  `<Suspense>`.
+- **Скрапленный текст — только текстом JSX**, `dangerouslySetInnerHTML` запрещён. Ссылки из
+  данных — через `safeHttpUrl` / `ExternalLink` (только http(s), `rel="noopener noreferrer
+  nofollow"`), телефоны и почта — `telHref` / `mailtoHref`.
+- **Ключ поставщика в URL** (`lib/supplier-key.ts`): `c<id>` — компания из реестра, `i<ИНН>` —
+  ИНН с площадки вне нашей выборки реестра, `o<id>` — поставщик productcenter без ИНН (минимальный
+  id предложения его страницы), `m<id>` — поставщик napolke (минимальный id
+  `marketplace_suppliers` по `external_id`).
+- **Справочники:** `lib/categories.ts` — временный общий список категорий с названиями категорий
+  площадок (новая площадка → добавить её названия сюда); `lib/regions.ts` — коды субъектов ФНС и
+  разбор названий регионов из реестра и площадок. Москва и Петербург отличаются от областей по
+  городу предложения.
+- **Ранжирование** (`lib/ranking.ts`) — прозрачные баллы с плашками-причинами; цена в баллы не
+  входит. Цены сравниваются только при одной указанной единице (`lib/compare.ts`).
+- **Тесты:** модульные — `src/lib/*.test.ts`; на БД — `tests/*.db.test.ts` против `fss_test`
+  (миграции применяются автоматически, таблицы очищаются перед каждым тестом; пропускаются без
+  базы, но перед передачей должны выполняться).
