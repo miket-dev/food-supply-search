@@ -5,17 +5,12 @@ import { db } from "./db";
 
 type Row = { id: number; slug: string; name: string; parent_id: number | null };
 
-// The directory changes rarely (edited by hand): keep it for a minute per server process.
-const TTL_MS = 60_000;
-let memo: { at: number; rows: Row[] } | null = null;
-
-async function rows(): Promise<Row[]> {
-  if (memo && Date.now() - memo.at < TTL_MS) return memo.rows;
-  const fresh = await db().$queryRaw<Row[]>`
-    SELECT id, slug, name, parent_id FROM categories ORDER BY parent_id NULLS FIRST, sort, id`;
-  memo = { at: Date.now(), rows: fresh };
-  return fresh;
-}
+// One query per render (React cache), no process-wide memo: a time-based memo reads the clock,
+// which cacheComponents forbids during prerendering, and the table is small.
+const rows = cache(async (): Promise<Row[]> =>
+  db().$queryRaw<Row[]>`
+    SELECT id, slug, name, parent_id FROM categories ORDER BY parent_id NULLS FIRST, sort, id`,
+);
 
 /** Groups with their subgroups, in directory order. */
 export const loadCategoryTree = cache(async (): Promise<CategoryGroup[]> => {

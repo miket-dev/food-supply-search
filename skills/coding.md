@@ -246,6 +246,9 @@ npm run web:build                # production-сборка (урок 9: соби
   SQL — `$queryRaw` с `Prisma.sql` (параметры, никакой склейки строк). Всё, что зависит от
   текущего времени (свежесть, «N дней назад»), идёт после `await connection()` и внутри
   `<Suspense>`.
+  В модулях `lib/` часы не читать вовсе (никаких кэшей с TTL на `Date.now()`): `next build`
+  падает на пререндере, а `connection()` вне запроса ломает тесты на БД. Кэш на рендер —
+  `cache()` из React. `web:check` этого не ловит — перед передачей собирать (урок 9).
 - **Скрапленный текст — только текстом JSX**, `dangerouslySetInnerHTML` запрещён. Ссылки из
   данных — через `safeHttpUrl` / `ExternalLink` (только http(s), `rel="noopener noreferrer
   nofollow"`), телефоны и почта — `telHref` / `mailtoHref`.
