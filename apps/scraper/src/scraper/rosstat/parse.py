@@ -37,6 +37,18 @@ MAX_TEXT = 300
 CONSUMER_FOOD_MAX_CODE = 3600  # 36xx and above: catering, textiles, other non-food goods
 # Agricultural products that are not food: fibre, fodder, horses, wool, pelts.
 AGRI_NOT_FOOD = ("01.16", "01.19", "01.43", "01.45.30", "01.49.19.00")
+# Industrial 10.*/11.* items that are not food: animal feed, feed meal, oilcake, molasses, pulp,
+# services.
+INDUSTRIAL_NOT_FOOD = (
+    "10.91",
+    "10.92",
+    "10.20.41",
+    "10.13.16",
+    "10.41.41",
+    "10.81.14",
+    "10.81.20",
+    "10.81.9",
+)
 
 
 class UnsupportedFileError(ValueError):
@@ -243,7 +255,7 @@ def parse_producer(sheet, kind: str, year: int) -> list[Price]:
 
     def is_food(code: str) -> bool:
         if kind == "producer_industrial":
-            return code.startswith(("10.", "11."))
+            return code.startswith(("10.", "11.")) and not code.startswith(INDUSTRIAL_NOT_FOOD)
         return not code.startswith(AGRI_NOT_FOOD)
 
     # The latest month with any value in the sheet

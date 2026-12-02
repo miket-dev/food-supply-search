@@ -167,3 +167,15 @@ cd apps/scraper
 uv run python -m scraper.places import
 uv run python -m scraper.places geocode   # повторять после импорта реестра и площадок
 ```
+
+## Категории
+
+Единый двухуровневый справочник (23 группы, 100 подгрупп), к которому сопоставлены категории
+productcenter и napolke, основной ОКВЭД компаний и товары Росстата. Справочник и правила хранятся в
+базе; после импортов категории проставляются заново.
+
+```bash
+cd apps/scraper
+uv run python -m scraper.categories seed    # один раз, в пустую базу
+uv run python -m scraper.categories apply   # после каждого импорта и правки правил
+```

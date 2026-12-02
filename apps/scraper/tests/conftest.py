@@ -59,7 +59,8 @@ def test_db_url() -> str:
 def db(test_db_url: str):
     with psycopg.connect(test_db_url) as conn:
         conn.execute(
-            "TRUNCATE company_products, company_okveds, companies, import_runs, crawl_pages "
+            "TRUNCATE company_products, company_okveds, companies, import_runs, crawl_pages, "
+            "categories, places "
             "RESTART IDENTITY CASCADE"
         )
         conn.commit()

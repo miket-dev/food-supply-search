@@ -45,6 +45,8 @@ uv run python -m scraper.rosstat import --file ../../data/raw/rosstat/<файл>
 bash scripts/download-places.sh                 # справочник городов с координатами (hflabs/city)
 uv run python -m scraper.places import          # → places
 uv run python -m scraper.places geocode         # точки карты; запускать после каждого импорта
+uv run python -m scraper.categories seed        # стартовый справочник категорий (только в пустую базу)
+uv run python -m scraper.categories apply       # категории предложениям, компаниям, ценам Росстата
 
 # проверки перед передачей работы (из apps/scraper)
 uv run ruff check . && uv run ruff format --check . && uv run pytest
@@ -188,6 +190,14 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
   Санкт-Петербург, Севастополь — город. Регионы, которых нет в справочнике (ДНР, ЛНР,
   Запорожская, Херсонская обл.), остаются без точки. `geocode` перезапускать после импорта
   реестра и площадок.
+- **Категории** (FS-20): справочник `categories` (группы — `parent_id` NULL, подгруппы) и правила
+  `category_rules` живут **в базе** — она источник правды; `categories/seed.py` — только
+  стартовый набор для `seed` в пустую базу. Правила: площадки — `path` (самый длинный совпавший
+  префикс пути категории), реестр — `prefix` ОКВЭД (несколько категорий на код), Росстат —
+  `prefix` ОКПД2 (производители) и `code` (потребительские). `apply` проставляет
+  `offers.category_id`, `market_prices.category_id`, `company_categories` (`okved_main` / `offers`)
+  и печатает, что осталось без категории; запускать после импортов и правок правил. 46.39 и 46.3
+  намеренно без правил — категорию дают только предложения.
 - **XML из государственных источников:** парсить через `lxml` с выключенным разрешением сущностей
   и сетью (`resolve_entities=False, no_network=True`); большие файлы читать потоково через
   `iterparse`, очищая элементы по ходу.

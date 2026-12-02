@@ -163,6 +163,7 @@ model Company {
 
   lastImportRun        ImportRun               @relation(fields: [lastImportRunId], references: [id])
   place                Place?                  @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  categories           CompanyCategory[]
   okveds               CompanyOkved[]
   products             CompanyProduct[]
   activitySignals      CompanyActivitySignal[]
@@ -310,6 +311,8 @@ model Offer {
   lng                   Float?
   geoPrecision          GeoPrecision? @map("geo_precision")
   placeId               Int?          @map("place_id")
+  /// Our category (FS-20), set by `python -m scraper.categories apply`
+  categoryId            Int?          @map("category_id")
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime      @default(now()) @map("updated_at") @db.Timestamptz
 
@@ -317,10 +320,12 @@ model Offer {
   importRun           ImportRun            @relation(fields: [importRunId], references: [id])
   marketplaceSupplier MarketplaceSupplier? @relation(fields: [marketplaceSupplierId], references: [id], onDelete: SetNull)
   place               Place?               @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  ourCategory         Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([sourceUrl, variant])
   @@index([source])
   @@index([marketplaceSupplierId])
+  @@index([categoryId])
   @@index([supplierInn])
   @@index([companyId])
   @@index([category])
@@ -458,10 +463,13 @@ model MarketPrice {
   sourceUrl      String          @map("source_url")
   fileName       String          @map("file_name")
   importRunId    Int             @map("import_run_id")
+  /// Our category (FS-20)
+  categoryId     Int?            @map("category_id")
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime        @default(now()) @map("updated_at") @db.Timestamptz
 
-  importRun ImportRun @relation(fields: [importRunId], references: [id])
+  importRun   ImportRun @relation(fields: [importRunId], references: [id])
+  ourCategory Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([kind, productCode, territoryName, period])
   @@index([productCode])
@@ -501,4 +509,63 @@ model Place {
 
   @@index([regionCode])
   @@map("places")
+}
+
+/// Our two-level product category directory (FS-20): groups (parent_id NULL) and subgroups.
+/// The database is the source of truth (todo-FS-20 D2): `scraper.categories seed` loads the
+/// starting set into empty tables, later edits go through Prisma Studio or the web app.
+model Category {
+  id        Int      @id @default(autoincrement())
+  slug      String   @unique
+  name      String
+  parentId  Int?     @map("parent_id")
+  sort      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  parent       Category?         @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[]        @relation("CategoryTree")
+  rules        CategoryRule[]
+  offers       Offer[]
+  marketPrices MarketPrice[]
+  companies    CompanyCategory[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+/// How source categories map to ours. source: productcenter | napolke (kind path: the marketplace
+/// category path, longest matching prefix wins), registry (kind prefix: ОКВЭД code prefix),
+/// rosstat (kind prefix: ОКПД2 prefix of producer prices; kind code: consumer goods code). Several
+/// rules with the same value give several categories (used for companies).
+model CategoryRule {
+  id         Int      @id @default(autoincrement())
+  source     String
+  kind       String
+  value      String
+  categoryId Int      @map("category_id")
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([source, kind, value, categoryId])
+  @@index([source, kind])
+  @@map("category_rules")
+}
+
+/// Categories of a registry company (FS-20 D3): from its main ОКВЭД and from its marketplace offers.
+model CompanyCategory {
+  companyId  Int      @map("company_id")
+  categoryId Int      @map("category_id")
+  /// okved_main | offers
+  source     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, categoryId, source])
+  @@index([categoryId])
+  @@map("company_categories")
 }
