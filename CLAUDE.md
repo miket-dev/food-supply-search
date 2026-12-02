@@ -23,7 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 |---|---|
 | `apps/db` | Prisma: схема и миграции — единственный владелец схемы БД (npm workspace `@fss/db`) |
 | `apps/scraper` | Python (uv): импортёры и скраперы, пишут в таблицы, созданные Prisma |
-| `apps/web` | Next.js-приложение — появится позже (FS-6) |
+| `apps/web` | Next.js-приложение (FS-6): поиск, карточка, сравнение; читает базу через Prisma Client из `@fss/db`, ничего в неё не пишет (npm workspace `@fss/web`) |
 
 В корне: `docker-compose.yml` (локальный PostgreSQL), `scripts/` (скачивание датасетов),
 `data/raw/` (скачанные датасеты, в `.gitignore`), `docs/sources/` (происхождение и схемы
@@ -38,9 +38,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 бухотчётности проставляет юрлицам `companies.is_active` (суммы не хранятся).
 **FS-13:** `python -m scraper.productcenter crawl` вежливо обходит каталог productcenter.ru
 (сжатый HTML в `data/raw/productcenter/`, очередь — `crawl_pages`), `parse` разбирает карточки в
-`offers` (цена «от», мин. партия, ИНН поставщика → `companies`) и `supplier_contacts`. Следующие
-задачи (FS-14, FS-15 — другие площадки; FS-7, FS-8) дополняют данные, FS-6 показывает их в
-интерфейсе.
+`offers` (цена «от», мин. партия, ИНН поставщика → `companies`) и `supplier_contacts`. **FS-14:**
+napolke.ru добавляет предложения с ценой за единицу и условия поставщиков по регионам
+(`marketplace_suppliers`). **FS-6:** `apps/web` показывает всё это менеджеру: поиск по
+предложениям с фильтрами и ранжированием, карточка поставщика, сравнение до 4 поставщиков; вход —
+общий пароль. Следующие задачи (FS-15 — другие площадки; FS-7, FS-8) дополняют данные.
 
 **Прототип работает локально:** скачивание датасетов, импорт и база (PostgreSQL в Docker)
 запускаются вручную на машине пользователя. Cron, VPS и деплой базы прорабатываются отдельно для

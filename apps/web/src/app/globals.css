@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Design tokens of the v2 mockups (docs/design/README.md). */
+@theme {
+  --font-sans: var(--font-onest), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --color-ink: #0c0c0d;
+  --color-ink-2: #2c2c30;
+  --color-ink-3: #44444a;
+  --color-muted: #66666b;
+  --color-faint: #8a8a90;
+  --color-page: #fafaf8;
+  --color-line: #ebebe8;
+  --color-line-2: #dcdcd8;
+  --color-line-soft: #f1f1ee;
+  --color-hover: #f4f4f1;
+  --color-chip: #f1f1ee;
+  --color-accent: #d4f25a;
+  --color-lime-bg: #f3f8df;
+  --color-lime-line: #dce7b0;
+  --color-lime-ink: #5b6340;
+  --color-lime-dot: #9bc21f;
+  --color-warn-bg: #fff4e5;
+  --color-warn-ink: #8a4f0e;
+  --color-warn-soft: #fffaf2;
+  --color-warn-line: #e8c99a;
+  --color-danger: #d0453a;
+
+  --radius-card: 18px;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+  }
+  a {
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@utility tnum {
+  font-family: var(--font-mono);
+  font-feature-settings: "tnum";
+}
