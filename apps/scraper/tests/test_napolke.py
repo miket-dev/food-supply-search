@@ -27,8 +27,8 @@ from scraper.napolke.parse import (
 NP = FIXTURES / "napolke"
 MOSCOW = "0c5b2444-70a0-4932-980c-b4dc0d3f02b5"
 SPB = "c2deb16a-0330-4f05-821f-1d09c93331e6"
-ROSY = "11-00000000000000001767"  # Мещерские Росы ТД, ИНН 5029155750
-LEADER = "11-00000000000000004814"  # Лидер Маркет
+DIST1 = "11-00000000000000001767"  # Тестовый дистрибьютор, ИНН 7700004564
+DIST2 = "11-00000000000000004814"  # Второй дистрибьютор
 
 
 def fixture(name: str) -> bytes:
@@ -44,8 +44,8 @@ def data(name: str):
 
 def test_suppliers_in_region_terms():
     terms = {t.external_id: t for t in parse_suppliers_in_region(data("suppliers_in_region.json"))}
-    rosy = terms[ROSY]
-    assert rosy.display_name == "Мещерские Росы ТД"
+    rosy = terms[DIST1]
+    assert rosy.display_name == "Тестовый дистрибьютор"
     assert rosy.min_order_cost == Decimal("7000.00")
     assert rosy.delivery_cost == Decimal("0.00")
     assert rosy.delivery_days == "пн–сб"
@@ -54,17 +54,17 @@ def test_suppliers_in_region_terms():
     assert rosy.vat is True
     assert rosy.rating == Decimal("4.59")
     assert rosy.unloading == "Разгрузка из машины, без заноса в точку"
-    assert terms[LEADER].delivery_days == "ежедневно"
-    assert terms[LEADER].vat is False
+    assert terms[DIST2].delivery_days == "ежедневно"
+    assert terms[DIST2].vat is False
 
 
 def test_supplier_info_legal_details():
     info = parse_supplier_info(data("supplier_info.json"))
     assert (info.legal_name, info.inn, info.ogrn, info.kpp) == (
-        'ООО "ТД "МЕЩЕРСКИЕ РОСЫ"',
-        "5029155750",
-        "1115029009050",
-        "502901001",
+        'ООО "ТЕСТОВЫЙ ДИСТРИБЬЮТОР"',
+        "7700004564",
+        "1027700000028",
+        "770002001",
     )
 
 
@@ -81,7 +81,7 @@ def test_catalog_page_products():
     assert butter.title == "Масло сладко-сливочное Брест-Литовск несоленое 82,5% 180 гр., обертка"
     assert butter.url.startswith("https://napolke.ru/catalog/product/maslo_sladko_slivochnoe_")
     assert (butter.supplier_id, butter.price, butter.unit, butter.pack) == (
-        ROSY,
+        DIST1,
         Decimal("271.09"),
         "шт",
         "упак (10 шт)",
@@ -141,7 +141,7 @@ def suppliers_page(suppliers: list) -> bytes:
 def test_suppliers_page_is_parsed():
     suppliers = json.loads(fixture("suppliers_in_region.json"))["data"]
     terms = parse_suppliers_page(suppliers_page(suppliers))
-    assert [t.display_name for t in terms] == ["Лидер Маркет", "Мещерские Росы ТД"]
+    assert [t.display_name for t in terms] == ["Второй дистрибьютор", "Тестовый дистрибьютор"]
     with pytest.raises(ApiError):
         parse_suppliers_page(b"<html>no data</html>")
 
@@ -172,15 +172,17 @@ class FakeApi:
             return httpx.Response(200, content=fixture("categories.json"))
         if path == "/suppliers":
             suppliers = json.loads(fixture("suppliers_in_region.json"))["data"]
-            if SPB in request.headers.get("cookie", ""):  # only Росы delivers to St Petersburg
-                suppliers = [s for s in suppliers if s["id"] == ROSY]
+            if SPB in request.headers.get(
+                "cookie", ""
+            ):  # only test distributor delivers to St Petersburg
+                suppliers = [s for s in suppliers if s["id"] == DIST1]
             return httpx.Response(200, content=suppliers_page(suppliers))
         if path.endswith("/supplier/get-info-for-client"):
-            if body["supplierId"] == ROSY:
+            if body["supplierId"] == DIST1:
                 return httpx.Response(200, content=fixture("supplier_info.json"))
-            return httpx.Response(200, json={"result": 0, "data": {"id": LEADER, "name": "ИП"}})
+            return httpx.Response(200, json={"result": 0, "data": {"id": DIST2, "name": "ИП"}})
         if path.endswith("/catalog-api/search/catalog"):
-            if body["suppliers"] == [ROSY] and body["offset"] == 0:
+            if body["suppliers"] == [DIST1] and body["offset"] == 0:
                 return httpx.Response(200, content=fixture("catalog_page.json"))
             return httpx.Response(200, content=fixture("catalog_empty.json"))
         return httpx.Response(404)
@@ -201,7 +203,7 @@ def rows(conn, sql, params=()):
 
 @pytest.fixture
 def registry_db(db):
-    """Мещерские Росы (ИНН 5029155750) is in companies."""
+    """Тестовый дистрибьютор (ИНН 7700004564) is in companies."""
     with db.cursor() as cur:
         cur.execute(
             """INSERT INTO import_runs (source, source_url, archive_name, data_date,
@@ -212,7 +214,7 @@ def registry_db(db):
         cur.execute(
             """INSERT INTO companies (inn, entity_type, name_full, okved_match, first_seen_at,
                                       last_seen_at, last_import_run_id)
-               VALUES ('5029155750', 'UL', 'ООО ТД МЕЩЕРСКИЕ РОСЫ', 'main', '2026-11-10',
+               VALUES ('7700004564', 'UL', 'ООО ТЕСТОВЫЙ ДИСТРИБЬЮТОР', 'main', '2026-11-10',
                        '2026-11-10', %s)""",
             (run_id,),
         )
@@ -225,12 +227,12 @@ def test_crawl_requests(registry_db, tmp_path):
     summary = crawl(registry_db, api, tmp_path)
     assert summary.blocked is None
     assert summary.regions == {"Москва": 2, "Санкт-Петербург": 1}
-    assert (summary.suppliers, summary.nationwide) == (2, 1)  # Росы is in every region
+    assert (summary.suppliers, summary.nationwide) == (2, 1)  # test distributor is in every region
     catalog_calls = [b for p, b in api.calls if p.endswith("/search/catalog")]
-    # Росы: once (Moscow), 2 pages; Лидер: 1 empty page
+    # test distributor: once (Moscow), 2 pages; second distributor: 1 empty page
     assert len(catalog_calls) == 3
     assert all(b["category"] and b["limit"] == 60 for b in catalog_calls)
-    assert (tmp_path / "prices" / MOSCOW / ROSY / "000000.json.gz").is_file()
+    assert (tmp_path / "prices" / MOSCOW / DIST1 / "000000.json.gz").is_file()
 
 
 def test_parse_loads_suppliers_and_offers(registry_db, tmp_path):
@@ -243,18 +245,18 @@ def test_parse_loads_suppliers_and_offers(registry_db, tmp_path):
         1,
         1,
     )
-    assert summary.marketplace_suppliers == 3  # Росы × 2 regions, Лидер × Moscow
+    assert summary.marketplace_suppliers == 3  # test distributor × 2 regions, second × Moscow
 
     (ms,) = rows(
         registry_db,
         """SELECT legal_name, inn, min_order_cost::text, delivery_days, payment_types, vat,
                   products_count, company_id IS NOT NULL
              FROM marketplace_suppliers WHERE external_id = %s AND region = 'Москва'""",
-        (ROSY,),
+        (DIST1,),
     )
     assert ms == (
-        'ООО "ТД "МЕЩЕРСКИЕ РОСЫ"',
-        "5029155750",
+        'ООО "ТЕСТОВЫЙ ДИСТРИБЬЮТОР"',
+        "7700004564",
         "7000.00",
         "пн–сб",
         "безналичный расчёт, наличные, кредит",
@@ -271,7 +273,7 @@ def test_parse_loads_suppliers_and_offers(registry_db, tmp_path):
     )
     assert offer == [
         (
-            f"{ROSY}@{MOSCOW}",
+            f"{DIST1}@{MOSCOW}",
             "271.09",
             "271,09 ₽/шт",
             "шт",

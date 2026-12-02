@@ -70,7 +70,7 @@
     "pricelist_id": 14442,
     "uuid": "1ecf309f-97e1-4ac3-9e18-cbd6b66e2302",
     "supplier_id": "11-00000000000000001767",
-    "supplier_display_name": "Мещерские Росы ТД",
+    "supplier_display_name": "Тестовый дистрибьютор",
     "supplier_product_id": "2c2bb7ec-72ed-4ae3-9022-02c8bdf5bafd",
     "price": {
      "delivery_prepaid": 271.09,
@@ -176,7 +176,7 @@
       "pricelist_id": 14442,
       "uuid": "1ecf309f-97e1-4ac3-9e18-cbd6b66e2302",
       "supplier_id": "11-00000000000000001767",
-      "supplier_display_name": "Мещерские Росы ТД",
+      "supplier_display_name": "Тестовый дистрибьютор",
       "supplier_product_id": "2c2bb7ec-72ed-4ae3-9022-02c8bdf5bafd",
       "price": {
        "delivery_prepaid": 271.09,
@@ -351,7 +351,7 @@
     "pricelist_id": 14442,
     "uuid": "3d546056-7a01-458a-9f23-e3e50da1d5fe",
     "supplier_id": "11-00000000000000001767",
-    "supplier_display_name": "Мещерские Росы ТД",
+    "supplier_display_name": "Тестовый дистрибьютор",
     "supplier_product_id": "ff0cb419-14bc-431a-a492-4786f4bd2a21",
     "price": {
      "delivery_prepaid": 152.55,
@@ -457,7 +457,7 @@
       "pricelist_id": 14442,
       "uuid": "3d546056-7a01-458a-9f23-e3e50da1d5fe",
       "supplier_id": "11-00000000000000001767",
-      "supplier_display_name": "Мещерские Росы ТД",
+      "supplier_display_name": "Тестовый дистрибьютор",
       "supplier_product_id": "ff0cb419-14bc-431a-a492-4786f4bd2a21",
       "price": {
        "delivery_prepaid": 152.55,
@@ -638,7 +638,7 @@
     "pricelist_id": 14442,
     "uuid": "9ab747d5-ff8c-437e-843c-cc5877df5222",
     "supplier_id": "11-00000000000000001767",
-    "supplier_display_name": "Мещерские Росы ТД",
+    "supplier_display_name": "Тестовый дистрибьютор",
     "supplier_product_id": "d3caa837-5cd6-4204-b0ec-977f8b51e806",
     "price": {
      "delivery_prepaid": 120.77,
@@ -744,7 +744,7 @@
       "pricelist_id": 14442,
       "uuid": "9ab747d5-ff8c-437e-843c-cc5877df5222",
       "supplier_id": "11-00000000000000001767",
-      "supplier_display_name": "Мещерские Росы ТД",
+      "supplier_display_name": "Тестовый дистрибьютор",
       "supplier_product_id": "d3caa837-5cd6-4204-b0ec-977f8b51e806",
       "price": {
        "delivery_prepaid": 120.77,

@@ -75,7 +75,7 @@ def registry_db(db):
         cur.execute(
             """INSERT INTO companies (inn, entity_type, name_full, okved_match, first_seen_at,
                                       last_seen_at, last_import_run_id)
-               VALUES ('2223045619', 'UL', 'ООО НПФ ПЧЕЛА И ЧЕЛОВЕК', 'extra', '2026-11-10',
+               VALUES ('7700001235', 'UL', 'ООО ТЕСТОВЫЙ ПОСТАВЩИК', 'extra', '2026-11-10',
                        '2026-11-10', %s)""",
             (run_id,),
         )
@@ -118,8 +118,8 @@ def test_parse_loads_offers_contacts_and_signal(registry_db, tmp_path):
     assert offer[:4] == (
         "Экстракт солянки холмовой в капсулах",
         "260.00",
-        "2223045619",
-        "2223045619",
+        "7700001235",
+        "7700001235",
     )
     assert offer[4].endswith("cards/106513.html.gz") and offer[5] == summary.run_id
     old = rows(
@@ -129,10 +129,10 @@ def test_parse_loads_offers_contacts_and_signal(registry_db, tmp_path):
 
     contacts = rows(
         registry_db,
-        "SELECT kind::text, value FROM supplier_contacts WHERE supplier_inn = '2223045619'",
+        "SELECT kind::text, value FROM supplier_contacts WHERE supplier_inn = '7700001235'",
     )
-    assert ("email", "beeandman@mail.ru") in contacts
-    assert ("phone", "+7 (923) 644-4275") in contacts
+    assert ("email", "info@example.com") in contacts
+    assert ("phone", "+7 (900) 000-0001") in contacts
     # the supplier without ИНН is keyed by its marketplace page
     no_inn_phones = rows(
         registry_db,

@@ -375,8 +375,12 @@ _Заполняется по ответам на вопросы. Ниже — ч
   найдено» (HTTP 200: ответ уже стримится, код не меняется — приемлемо для прототипа).
 - **napolke:** ключ `m…`, условия поставщика в карточке и сравнении, фильтры «мин. заказ до N ₽»
   и «доставка бесплатно» работают на данных FS-14. Миграция
-  `20261202134500_marketplace_suppliers_offer_variant` применена к `fss` и `fss_test`, но ещё не в
-  `main` — после её коммита: `git rebase main`, `npm run db:generate`, typecheck (D10).
+  `20261202134500_marketplace_suppliers_offer_variant` закоммичена в `main` (`45cc460`), FS-6
+  влит поверх неё (`a8aa993`, merge `3fe2a2a`); rebase не понадобился. На `main`:
+  `npm run web:check` — клиент Prisma сгенерирован по закоммиченной схеме, lint и typecheck без
+  ошибок, 102 теста (в т. ч. на `fss_test`) проходят (D10 закрыт).
+- **Ветка `fs-6-web` и её worktree удалены** после слияния (2026-12-02); переменные
+  `APP_ACCESS_PASSWORD` / `APP_SESSION_SECRET` перенесены в `.env` основной папки.
 - **Схема БД не менялась** (только блок `generator` в `schema.prisma`, согласовано), `apps/scraper`
   не тронут.
 - **Изменённые файлы:** `apps/db` (generator, `package.json`, `src/index.ts`), `apps/web/**`

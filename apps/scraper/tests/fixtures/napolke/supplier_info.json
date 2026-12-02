@@ -2,14 +2,14 @@
  "result": 0,
  "data": {
   "id": "11-00000000000000001767",
-  "name": "ООО \"ТД \"МЕЩЕРСКИЕ РОСЫ\"",
-  "ogrn": "1115029009050",
-  "inn": "5029155750",
-  "legalTaxId": "5029155750",
+  "name": "ООО \"ТЕСТОВЫЙ ДИСТРИБЬЮТОР\"",
+  "ogrn": "1027700000028",
+  "inn": "7700004564",
+  "legalTaxId": "7700004564",
   "legalTaxName": "INN",
-  "kpp": "502901001",
-  "displayName": "Мещерские Росы ТД",
-  "supplierDescription": "ООО ТД Мещерские Росы\n",
+  "kpp": "770002001",
+  "displayName": "Тестовый дистрибьютор",
+  "supplierDescription": "Тестовый дистрибьютор продуктов",
   "logo": null,
   "paymentInfo": {
    "accountingSystem": "",
@@ -288,9 +288,6 @@
    "displayedName": "Общая система налогообложения",
    "vatTaxation": true
   },
-  "legalMarks": [
-   "HONEST_SIGN",
-   "MERCURY"
-  ]
+  "legalMarks": null
  }
 }
