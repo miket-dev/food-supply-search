@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankingReasons, rankingScore, rankSuppliers, type RankingInput } from "./ranking";
+import { MAX_SCORE, rankingReasons, rankingScore, rankSuppliers, scoreBreakdown, type RankingInput } from "./ranking";
 import { buildSearchPage, MIN_FOR_MEDIAN, priceCell, priceInputFromOffers, unitMedian, type SupplierHit } from "./search-results";
 
 const base: RankingInput = {
@@ -112,5 +112,16 @@ describe("priceCell", () => {
       { priceFrom: 105, priceUnit: null, currency: "RUB", source: "productcenter", title: "А" },
     ];
     expect(priceCell(priceInputFromOffers(offers))).toMatchObject({ text: "105 – 300 ₽", product: "дешевле всего: А" });
+  });
+});
+
+describe("score display", () => {
+  it("has a maximum of six and explains each point", () => {
+    expect(MAX_SCORE).toBe(6);
+    expect(rankingScore({ ...base, hasContacts: true, hasConditions: true, hasFreshOffer: true, inRegistry: true, isActive: true })).toBe(MAX_SCORE);
+    expect(scoreBreakdown(rankingReasons({ ...base, hasContacts: true, inRegistry: true, isActive: false }))).toBe(
+      "+2 есть контакты · +1 в реестре МСП · −2 нулевые доходы",
+    );
+    expect(scoreBreakdown([])).toBe("нет признаков, дающих баллы");
   });
 });

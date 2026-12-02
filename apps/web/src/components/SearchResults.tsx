@@ -12,7 +12,8 @@ import { CompareButton } from "./CompareButton";
 import { OpenIcon } from "./icons";
 import { activePoint, MapResults } from "./MapResults";
 import { SupplierPreview } from "./SupplierPreview";
-import { Badge, Card, NoData, RegistryChip } from "./ui";
+import { MAX_SCORE, RANKING_RULES } from "@/lib/ranking";
+import { Badge, Card, NoData, RegistryChip, ScoreBadge } from "./ui";
 
 export async function SearchResults({ query }: { query: SearchQuery }) {
   await connection(); // freshness and "N days ago" depend on the current time
@@ -48,9 +49,7 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
         <section className="min-w-0 flex-[999_1_560px]">
           <div className="mb-3.5 flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-semibold tracking-tight">Поставщики</h1>
-            <span className="text-[13px] text-muted">
-              {map ? "на карте — все найденные, по городам" : "по баллам ранжирования · без цены не опускаются вниз"}
-            </span>
+            {map ? <span className="text-[13px] text-muted">на карте — все найденные, по городам</span> : <RankingRules />}
             <ViewToggle query={query} />
           </div>
           {map ? (
@@ -88,6 +87,36 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
 async function noteCounts(keys: string[]): Promise<Map<string, number>> {
   const stats = await noteStats(keys);
   return new Map([...stats].map(([key, s]) => [key, s.count]));
+}
+
+/** How the list is ordered (todo-FS-24): the points behind each "N из 6" badge. */
+function RankingRules() {
+  return (
+    <details className="relative text-[13px] text-muted">
+      <summary className="cursor-pointer select-none hover:text-ink">по баллам ранжирования — как считаются</summary>
+      <div className="absolute left-0 z-30 mt-2 w-[min(420px,85vw)] rounded-xl border border-line bg-white p-4 text-ink-2 shadow-[0_8px_24px_rgba(0,0,0,.12)]">
+        <table className="w-full text-[13px]">
+          <tbody>
+            {RANKING_RULES.map((r) => (
+              <tr key={r.id} className="border-b border-line-soft last:border-b-0">
+                <td className={`tnum py-1.5 pr-3 align-top font-semibold ${r.points < 0 ? "text-warn-ink" : ""}`}>
+                  {r.points > 0 ? `+${r.points}` : `−${Math.abs(r.points)}`}
+                </td>
+                <td className="py-1.5">
+                  {r.label}
+                  <div className="text-[11px] text-muted">{r.when}</div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-xs leading-normal text-muted">
+          Максимум {MAX_SCORE}. Цена в баллах не участвует, поэтому поставщики без цены не опускаются вниз. При равных баллах
+          выше тот, у кого больше предложений по запросу.
+        </p>
+      </div>
+    </details>
+  );
 }
 
 /** "Список | Карта" switch; filters and the picked supplier survive the switch. */
@@ -181,6 +210,7 @@ function ResultRow({ row, query, selected, context, notes }: { row: RankedHit; q
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-[15px] font-semibold">{row.name}</span>
+          <ScoreBadge score={row.score} reasons={row.reasons} />
           <RegistryChip inRegistry={row.inRegistry} />
         </div>
         {meta && <div className="mt-1 text-xs text-muted">{meta}</div>}

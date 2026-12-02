@@ -7,7 +7,7 @@ import { priceCell } from "@/lib/search-results";
 import { CompareButton } from "./CompareButton";
 import { OpenIcon } from "./icons";
 import { type MapMarker, SupplierMap } from "./SupplierMap";
-import { Badge, Card, RegistryChip } from "./ui";
+import { Badge, Card, RegistryChip, ScoreBadge } from "./ui";
 
 /** Longest supplier list shown for one point; the rest are reached by narrowing the search. */
 export const POINT_LIST_LIMIT = 50;
@@ -75,6 +75,7 @@ function PointSuppliers({ point, query, selected, context }: { point: MapPoint; 
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-[15px] font-semibold">{hit.name}</span>
+                  <ScoreBadge score={hit.score} reasons={hit.reasons} />
                   <RegistryChip inRegistry={hit.inRegistry} />
                 </div>
                 {(priceRegion || approx) && (

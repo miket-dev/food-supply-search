@@ -2,6 +2,7 @@
 // server-only imports: lessons 8–9). Scraped values are rendered as text by React (escaped);
 // links from scraped data go through safe-url.
 import type { ReactNode } from "react";
+import { MAX_SCORE, scoreBreakdown, type RankingReason } from "@/lib/ranking";
 import { displayHost, safeHttpUrl } from "@/lib/safe-url";
 
 export function RegistryChip({ inRegistry }: { inRegistry: boolean }) {
@@ -22,6 +23,24 @@ export function RegistryChip({ inRegistry }: { inRegistry: boolean }) {
 export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "warn" }) {
   const cls = tone === "warn" ? "bg-warn-bg text-warn-ink" : "bg-chip text-ink-3";
   return <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${cls}`}>{children}</span>;
+}
+
+/**
+ * Ranking score "4 из 6" with its breakdown on hover (todo-FS-24). Raised above a row's stretched
+ * link so the hover reaches it.
+ */
+export function ScoreBadge({ score, reasons }: { score: number; reasons: readonly RankingReason[] }) {
+  const breakdown = scoreBreakdown(reasons);
+  const tone = score < 0 ? "bg-warn-bg text-warn-ink" : "border border-line-2 bg-white text-ink-3";
+  return (
+    <span
+      title={breakdown}
+      aria-label={`Баллы: ${score} из ${MAX_SCORE}. ${breakdown}`}
+      className={`tnum relative z-10 inline-flex h-6 cursor-help items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap ${tone}`}
+    >
+      {score} из {MAX_SCORE}
+    </span>
+  );
 }
 
 export function NoData({ children = "нет данных" }: { children?: ReactNode }) {

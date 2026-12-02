@@ -7,6 +7,7 @@ import { mailtoHref, telHref } from "@/lib/safe-url";
 import type { SearchQuery } from "@/lib/search-params";
 import { priceCell, priceInputFromOffers, type SupplierHit } from "@/lib/search-results";
 import { loadSupplier } from "@/lib/supplier";
+import { MAX_SCORE, rankingReasons, rankingScore, scoreBreakdown } from "@/lib/ranking";
 import { Card, ExternalLink, NoData, RegistryChip } from "./ui";
 
 /** Side panel of the search page: the picked supplier's price, contacts and sources. */
@@ -32,6 +33,8 @@ export async function SupplierPreview({ supplierKey, query, hit }: { supplierKey
     ...new Set([...card.offers, ...card.contacts].map((x) => sourceLabel(x.source))),
   ];
   const tel = phone ? telHref(phone.value) : null;
+  // The same points as the supplier's row; only when it is in this search (todo-FS-24).
+  const reasons = hit ? rankingReasons(hit) : null;
 
   return (
     <Card className="flex flex-col gap-[18px] p-6">
@@ -55,6 +58,16 @@ export async function SupplierPreview({ supplierKey, query, hit }: { supplierKey
           <div className="mt-1 text-[13px] text-muted">На площадках цены нет — уточнить при звонке</div>
         )}
       </div>
+
+      {hit && reasons && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] text-muted">Баллы ранжирования</div>
+          <div className="tnum text-sm">
+            {rankingScore(hit)} из {MAX_SCORE}
+          </div>
+          <div className="text-xs leading-normal text-muted">{scoreBreakdown(reasons)}</div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <div className="text-[11px] text-muted">Контакты</div>
