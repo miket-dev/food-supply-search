@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { replaceCompare } from "@/lib/compare-store";
 import { useCompareItems } from "./useCompare";
 
-/** Floating "В сравнении N · Сравнить" bar; carries the current search context to the compare page. */
+/** Floating "В сравнении N · Очистить · Сравнить" bar; carries the current search context to the compare page. */
 export function CompareBar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -22,6 +23,9 @@ export function CompareBar() {
       <span className="text-sm">
         В сравнении <span className="tnum">{items.length}</span>
       </span>
+      <button type="button" onClick={() => replaceCompare([])} className="rounded-[11px] px-3 py-[11px] text-sm text-muted hover:bg-hover hover:text-ink">
+        Очистить
+      </button>
       <Link href={`/compare?${params}`} className="rounded-[11px] bg-ink px-[18px] py-[11px] font-semibold text-white no-underline">
         Сравнить
       </Link>

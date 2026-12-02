@@ -42,6 +42,9 @@ uv run python -m scraper.napolke status
 bash scripts/download-rosstat.sh <файл.xlsx> ...  # таблицы цен Росстата в data/raw/rosstat/ (имена — с сайта)
 uv run python -m scraper.rosstat import --file ../../data/raw/rosstat/<файл>.xlsx [--file …] [--dry-run]
 #   последний месяц, только продукты и напитки, РФ / округа / регионы; заменяет данные своего вида
+bash scripts/download-places.sh                 # справочник городов с координатами (hflabs/city)
+uv run python -m scraper.places import          # → places
+uv run python -m scraper.places geocode         # точки карты; запускать после каждого импорта
 
 # проверки перед передачей работы (из apps/scraper)
 uv run ruff check . && uv run ruff format --check . && uv run pytest
@@ -178,6 +181,13 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
   `price_per_kg` — только для кг / г / т. Регион Росстата → `companies.region_code` через
   `rosstat/parse.py::region_key` (ключевое слово названия: «Республика Адыгея» и «АДЫГЕЯ
   РЕСПУБЛИКА» → «адыгея»); города и строки «X (кроме Y)» не грузим. Связь с категориями — FS-20.
+- **Точки на карте** (FS-18): `lat`, `lng`, `geo_precision` (`city` / `region`), `place_id` у
+  `companies`, `offers` (только если поставщика нет в `companies`) и `marketplace_suppliers`.
+  Точность — центр города из `places` (hflabs/city, CC BY-SA 4.0 — указывать источник на карте);
+  село / посёлок → центр региона (`region`, в интерфейсе — «приблизительно»); Москва,
+  Санкт-Петербург, Севастополь — город. Регионы, которых нет в справочнике (ДНР, ЛНР,
+  Запорожская, Херсонская обл.), остаются без точки. `geocode` перезапускать после импорта
+  реестра и площадок.
 - **XML из государственных источников:** парсить через `lxml` с выключенным разрешением сущностей
   и сетью (`resolve_entities=False, no_network=True`); большие файлы читать потоково через
   `iterparse`, очищая элементы по ходу.

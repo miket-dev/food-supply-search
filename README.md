@@ -155,3 +155,15 @@ uv run python -m scraper.rosstat import --file ../../data/raw/rosstat/sred_potre
 ```
 
 Имена файлов меняются каждый месяц — актуальные на https://rosstat.gov.ru/statistics/price.
+
+## Карта: координаты по городу
+
+Точки поставщиков — центр города по справочнику [hflabs/city](https://github.com/hflabs/city)
+(CC BY-SA 4.0); у сёл и посёлков — центр региона (помечается как приблизительная).
+
+```bash
+bash scripts/download-places.sh
+cd apps/scraper
+uv run python -m scraper.places import
+uv run python -m scraper.places geocode   # повторять после импорта реестра и площадок
+```

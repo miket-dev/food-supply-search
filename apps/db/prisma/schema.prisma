@@ -121,42 +121,48 @@ model ImportRun {
 }
 
 model Company {
-  id              Int          @id @default(autoincrement())
+  id              Int           @id @default(autoincrement())
   /// 10 digits for UL, 12 for IP / KFH
-  inn             String       @unique @db.VarChar(12)
-  entityType      EntityType   @map("entity_type")
+  inn             String        @unique @db.VarChar(12)
+  entityType      EntityType    @map("entity_type")
   /// ОГРН (UL) or ОГРНИП (IP / KFH)
-  ogrn            String?      @db.VarChar(15)
+  ogrn            String?       @db.VarChar(15)
   /// Full name; for IP / KFH "ИП Фамилия Имя Отчество" (no separate name fields, see PO-DISCUSS.md #2)
-  nameFull        String       @map("name_full")
-  nameShort       String?      @map("name_short")
-  regionCode      String?      @map("region_code") @db.VarChar(2)
+  nameFull        String        @map("name_full")
+  nameShort       String?       @map("name_short")
+  regionCode      String?       @map("region_code") @db.VarChar(2)
   region          String?
   district        String?
   city            String?
   locality        String?
   /// КатСубМСП: 1 micro, 2 small, 3 medium
-  mspCategory     Int?         @map("msp_category") @db.SmallInt
-  mspIncludedAt   DateTime?    @map("msp_included_at") @db.Date
-  isNewMsp        Boolean      @default(false) @map("is_new_msp")
+  mspCategory     Int?          @map("msp_category") @db.SmallInt
+  mspIncludedAt   DateTime?     @map("msp_included_at") @db.Date
+  isNewMsp        Boolean       @default(false) @map("is_new_msp")
   /// ССЧР: average headcount, null when the registry has none
   employees       Int?
-  okvedMain       String?      @map("okved_main") @db.VarChar(8)
-  okvedMainName   String?      @map("okved_main_name")
-  okvedMatch      OkvedMatch   @map("okved_match")
-  supplierType    SupplierType @default(other) @map("supplier_type")
-  inMspRegistry   Boolean      @default(true) @map("in_msp_registry")
+  okvedMain       String?       @map("okved_main") @db.VarChar(8)
+  okvedMainName   String?       @map("okved_main_name")
+  okvedMatch      OkvedMatch    @map("okved_match")
+  supplierType    SupplierType  @default(other) @map("supplier_type")
+  inMspRegistry   Boolean       @default(true) @map("in_msp_registry")
   /// Activity from accounting data (FS-2, revexp): true if revenue for the last reported year > 0,
   /// false if 0, null if no data (no report, new company, or IP / KFH). Raw sums are not kept.
-  isActive        Boolean?     @map("is_active")
+  isActive        Boolean?      @map("is_active")
   /// Registry dates (not wall-clock): first and last archive the company was seen in
-  firstSeenAt     DateTime     @map("first_seen_at") @db.Date
-  lastSeenAt      DateTime     @map("last_seen_at") @db.Date
-  lastImportRunId Int          @map("last_import_run_id")
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime     @default(now()) @map("updated_at") @db.Timestamptz
+  firstSeenAt     DateTime      @map("first_seen_at") @db.Date
+  lastSeenAt      DateTime      @map("last_seen_at") @db.Date
+  lastImportRunId Int           @map("last_import_run_id")
+  /// Map point (FS-18): centre of the city, or of the region for villages (geo_precision = region)
+  lat             Float?
+  lng             Float?
+  geoPrecision    GeoPrecision? @map("geo_precision")
+  placeId         Int?          @map("place_id")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz
 
   lastImportRun        ImportRun               @relation(fields: [lastImportRunId], references: [id])
+  place                Place?                  @relation(fields: [placeId], references: [id], onDelete: SetNull)
   okveds               CompanyOkved[]
   products             CompanyProduct[]
   activitySignals      CompanyActivitySignal[]
@@ -252,59 +258,65 @@ model CrawlPage {
 /// keeps its provenance: source, source_url, fetched_at, raw_path, import_run_id. Offers that
 /// disappear from the catalog are kept; last_seen_at tells how fresh they are (D6).
 model Offer {
-  id                    Int       @id @default(autoincrement())
+  id                    Int           @id @default(autoincrement())
   source                String
-  sourceUrl             String    @map("source_url")
+  sourceUrl             String        @map("source_url")
   /// Distinguishes several offers on one page: "<supplier id>@<region GUID>" on napolke, "" when
   /// the page is one offer (productcenter). Unique together with source_url.
-  variant               String    @default("")
+  variant               String        @default("")
   /// Card id on the marketplace
-  externalId            String?   @map("external_id")
+  externalId            String?       @map("external_id")
   title                 String
   /// Marketplace category one level below its food section, e.g. "Молочные продукты"
   category              String?
   /// Full marketplace category path, e.g. "Продукты питания / Молочные продукты / Сыры"
-  categoryPath          String?   @map("category_path")
+  categoryPath          String?       @map("category_path")
   /// Lowest price ("Цена от"), null when the card says "договорная" or has none
-  priceFrom             Decimal?  @map("price_from") @db.Decimal(14, 2)
+  priceFrom             Decimal?      @map("price_from") @db.Decimal(14, 2)
   /// Price as shown on the card, e.g. "Цена от 7,50 ₽"
-  priceText             String?   @map("price_text")
-  currency              String?   @db.VarChar(3)
+  priceText             String?       @map("price_text")
+  currency              String?       @db.VarChar(3)
   /// Unit the price is for, when the card states one (e.g. "кг")
-  priceUnit             String?   @map("price_unit")
+  priceUnit             String?       @map("price_unit")
   /// Minimum batch as shown, e.g. "от 1 шт", "20 т"
-  minBatch              String?   @map("min_batch")
+  minBatch              String?       @map("min_batch")
   /// Sentences about the minimum order and delivery taken from the description
-  minOrder              String?   @map("min_order")
+  minOrder              String?       @map("min_order")
   delivery              String?
   description           String?
   region                String?
   city                  String?
   /// Supplier name as shown by the marketplace
-  supplierName          String?   @map("supplier_name")
+  supplierName          String?       @map("supplier_name")
   /// Legal name, ИНН and ОГРН from the card's company details
-  supplierLegalName     String?   @map("supplier_legal_name")
-  supplierInn           String?   @map("supplier_inn") @db.VarChar(12)
-  supplierOgrn          String?   @map("supplier_ogrn") @db.VarChar(15)
+  supplierLegalName     String?       @map("supplier_legal_name")
+  supplierInn           String?       @map("supplier_inn") @db.VarChar(12)
+  supplierOgrn          String?       @map("supplier_ogrn") @db.VarChar(15)
   /// Supplier page on the marketplace
-  supplierUrl           String?   @map("supplier_url")
+  supplierUrl           String?       @map("supplier_url")
   /// Company from the registry with the same ИНН; null when the supplier is not in companies (D3)
-  companyId             Int?      @map("company_id")
+  companyId             Int?          @map("company_id")
   /// Marketplace supplier in a region with its terms (napolke, meatinfo); null for productcenter
-  marketplaceSupplierId Int?      @map("marketplace_supplier_id")
+  marketplaceSupplierId Int?          @map("marketplace_supplier_id")
   /// "Последнее редактирование" (productcenter) or price list update date (napolke)
-  editedAt              DateTime? @map("edited_at") @db.Date
-  fetchedAt             DateTime  @map("fetched_at") @db.Timestamptz
-  rawPath               String    @map("raw_path")
-  importRunId           Int       @map("import_run_id")
-  firstSeenAt           DateTime  @map("first_seen_at") @db.Timestamptz
-  lastSeenAt            DateTime  @map("last_seen_at") @db.Timestamptz
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  editedAt              DateTime?     @map("edited_at") @db.Date
+  fetchedAt             DateTime      @map("fetched_at") @db.Timestamptz
+  rawPath               String        @map("raw_path")
+  importRunId           Int           @map("import_run_id")
+  firstSeenAt           DateTime      @map("first_seen_at") @db.Timestamptz
+  lastSeenAt            DateTime      @map("last_seen_at") @db.Timestamptz
+  /// Map point (FS-18) when the supplier is not in companies: city centre, else region centre
+  lat                   Float?
+  lng                   Float?
+  geoPrecision          GeoPrecision? @map("geo_precision")
+  placeId               Int?          @map("place_id")
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime      @default(now()) @map("updated_at") @db.Timestamptz
 
   company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
   importRun           ImportRun            @relation(fields: [importRunId], references: [id])
   marketplaceSupplier MarketplaceSupplier? @relation(fields: [marketplaceSupplierId], references: [id], onDelete: SetNull)
+  place               Place?               @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
   @@unique([sourceUrl, variant])
   @@index([source])
@@ -348,47 +360,53 @@ model SupplierContact {
 /// A supplier on a marketplace in one region, with its trading terms as separate fields so the UI
 /// can filter on them (FS-14, todo D3). Offers point here. Bank details are never stored.
 model MarketplaceSupplier {
-  id                  Int       @id @default(autoincrement())
+  id                  Int           @id @default(autoincrement())
   source              String
   /// Supplier id on the marketplace
-  externalId          String    @map("external_id")
+  externalId          String        @map("external_id")
   /// Region GUID (ФИАС) the terms apply to; "" when the marketplace has no regions
-  regionGeoId         String    @default("") @map("region_geo_id")
+  regionGeoId         String        @default("") @map("region_geo_id")
   region              String?
-  displayName         String    @map("display_name")
-  legalName           String?   @map("legal_name")
-  inn                 String?   @db.VarChar(12)
-  ogrn                String?   @db.VarChar(15)
-  kpp                 String?   @db.VarChar(9)
+  displayName         String        @map("display_name")
+  legalName           String?       @map("legal_name")
+  inn                 String?       @db.VarChar(12)
+  ogrn                String?       @db.VarChar(15)
+  kpp                 String?       @db.VarChar(9)
   /// Company from the registry with the same ИНН; null when not in companies
-  companyId           Int?      @map("company_id")
+  companyId           Int?          @map("company_id")
   /// Minimum order, ₽
-  minOrderCost        Decimal?  @map("min_order_cost") @db.Decimal(14, 2)
+  minOrderCost        Decimal?      @map("min_order_cost") @db.Decimal(14, 2)
   /// Delivery cost, ₽ (0 — free)
-  deliveryCost        Decimal?  @map("delivery_cost") @db.Decimal(14, 2)
-  nearestDeliveryDate DateTime? @map("nearest_delivery_date") @db.Date
+  deliveryCost        Decimal?      @map("delivery_cost") @db.Decimal(14, 2)
+  nearestDeliveryDate DateTime?     @map("nearest_delivery_date") @db.Date
   /// Delivery weekdays as text, e.g. "пн–сб"
-  deliveryDays        String?   @map("delivery_days")
+  deliveryDays        String?       @map("delivery_days")
   /// Unloading terms as text, e.g. "Разгрузка из машины, без заноса в точку"
   unloading           String?
   /// Payment types as text, e.g. "безналичный расчёт, наличные, кредит"
-  paymentTypes        String?   @map("payment_types")
+  paymentTypes        String?       @map("payment_types")
   /// Payment deferment, days (0 — none)
-  defermentDays       Int?      @map("deferment_days")
+  defermentDays       Int?          @map("deferment_days")
   /// Works with VAT (общая система налогообложения)
   vat                 Boolean?
-  rating              Decimal?  @db.Decimal(3, 2)
+  rating              Decimal?      @db.Decimal(3, 2)
   /// Offers of this supplier in this region loaded by the last import
-  productsCount       Int?      @map("products_count")
-  sourceUrl           String    @map("source_url")
-  fetchedAt           DateTime  @map("fetched_at") @db.Timestamptz
-  importRunId         Int       @map("import_run_id")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  productsCount       Int?          @map("products_count")
+  sourceUrl           String        @map("source_url")
+  fetchedAt           DateTime      @map("fetched_at") @db.Timestamptz
+  importRunId         Int           @map("import_run_id")
+  /// Map point (FS-18): centre of the price list region (geo_precision = region)
+  lat                 Float?
+  lng                 Float?
+  geoPrecision        GeoPrecision? @map("geo_precision")
+  placeId             Int?          @map("place_id")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime      @default(now()) @map("updated_at") @db.Timestamptz
 
   company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
   importRun ImportRun @relation(fields: [importRunId], references: [id])
   offers    Offer[]
+  place     Place?    @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
   @@unique([source, externalId, regionGeoId])
   @@index([companyId])
@@ -449,4 +467,38 @@ model MarketPrice {
   @@index([productCode])
   @@index([regionCode])
   @@map("market_prices")
+}
+
+enum GeoPrecision {
+  city
+  region
+
+  @@map("geo_precision")
+}
+
+/// Cities of Russia with coordinates (FS-18), from hflabs/city (github.com/hflabs/city,
+/// CC BY-SA 4.0). Map points of suppliers are city centres; villages get their region centre.
+model Place {
+  id             Int      @id @default(autoincrement())
+  /// ФИАС id of the city (or of the region for Moscow, St Petersburg, Sevastopol)
+  fiasId         String   @unique @map("fias_id")
+  name           String
+  region         String
+  /// Region code of the registry (companies.region_code), matched by region name
+  regionCode     String?  @map("region_code") @db.VarChar(2)
+  /// Regional capital (or the federal city itself): the point for villages of the region
+  isRegionCentre Boolean  @default(false) @map("is_region_centre")
+  lat            Float
+  lng            Float
+  population     Int?
+  source         String   @default("hflabs/city")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  companies            Company[]
+  offers               Offer[]
+  marketplaceSuppliers MarketplaceSupplier[]
+
+  @@index([regionCode])
+  @@map("places")
 }
