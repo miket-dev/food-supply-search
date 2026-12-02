@@ -187,6 +187,10 @@ uv run python -m scraper.categories seed    # один раз, в пустую �
 uv run python -m scraper.categories apply   # после каждого импорта и правки правил
 ```
 
+`categories apply` и `places geocode` в конце сами обновляют поисковые представления веб-приложения
+(`offer_search`, `offer_search_text` — узкая копия предложений для быстрых списков). Отдельно:
+`uv run python -m scraper.search refresh`.
+
 ## Копия базы для хостинга
 
 Хостинг прототипа — небольшой PostgreSQL (0,25 vCPU, 1 ГиБ RAM). Полная локальная база ~10 ГБ, из

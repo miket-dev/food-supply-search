@@ -1,10 +1,11 @@
 import "server-only";
 import { Prisma } from "@fss/db";
+import { cacheLife } from "next/cache";
 import { categoryIds } from "./categories-db";
-import { db } from "./db";
-import { EDITED_MONTHS, NOT_SEEN_DAYS } from "./freshness";
+import { db, withSortMemory } from "./db";
+import { freshnessDay, staleCutoffs } from "./freshness";
 import { loadMarketReferences, type MarketReference } from "./market-prices";
-import { OFFER_REGION_LABEL, OFFER_SUPPLIER_KEY, OFFERS_WITH_KEYS, productMatchFilters } from "./offer-sql";
+import { listMatchFilters, OFFER_REGION_LABEL, OFFER_SEARCH, OFFER_SUPPLIER_KEY, OFFERS_WITH_KEYS } from "./offer-sql";
 import {
   groupProductSuppliers,
   PRODUCT_PAGE_SIZE,
@@ -16,28 +17,30 @@ import {
   type ProductSupplier,
 } from "./product-results";
 import { labelsForRegions } from "./search";
-import type { SearchQuery } from "./search-params";
+import { listFilters, type ListFilters, type SearchQuery } from "./search-params";
 
 // The product slice (todo-FS-22). A product is a marketplace page: offers sharing source_url.
 // On napolke one page has an offer per supplier × region (variant), on productcenter a page is one
 // supplier's card. Products are not matched across marketplaces (no barcodes); categories link
-// them (FS-20). Every value is a query parameter (lesson 7).
+// them (FS-20). Every value is a query parameter (lesson 7). Lists read the narrow offer_search
+// view (product_id is the page's canonical id) and are cached for hours (todo-FS-25); the cards
+// read offers.
 
 /** Offer filters of a product search: the supplier search's filters, applied per offer. */
-async function offerFilters(query: SearchQuery): Promise<Prisma.Sql[]> {
-  const filters = productMatchFilters(query.q, await categoryIds(query.category));
+async function offerFilters(query: ListFilters): Promise<Prisma.Sql[]> {
+  const filters = listMatchFilters(query.q, await categoryIds(query.category));
   if (query.regions.length) {
     const labels = await labelsForRegions(query.regions);
-    filters.push(Prisma.sql`${OFFER_REGION_LABEL} = ANY(${labels}::text[])`);
+    filters.push(Prisma.sql`o.region_label = ANY(${labels}::text[])`);
   }
   if (query.pricedOnly) filters.push(Prisma.sql`o.price_from IS NOT NULL`);
-  if (query.supplierType) filters.push(Prisma.sql`c.supplier_type::text = ${query.supplierType}`);
-  if (query.entity === "ul") filters.push(Prisma.sql`c.entity_type = 'UL'`);
-  if (query.entity === "ip") filters.push(Prisma.sql`c.entity_type IN ('IP', 'KFH')`);
-  if (query.activeOnly) filters.push(Prisma.sql`c.is_active`);
+  if (query.supplierType) filters.push(Prisma.sql`o.supplier_type = ${query.supplierType}`);
+  if (query.entity === "ul") filters.push(Prisma.sql`o.entity_type = 'UL'`);
+  if (query.entity === "ip") filters.push(Prisma.sql`o.entity_type IN ('IP', 'KFH')`);
+  if (query.activeOnly) filters.push(Prisma.sql`o.is_active`);
   // Conditions of the offer's own supplier × region row (napolke); productcenter has none.
-  if (query.maxMinOrder) filters.push(Prisma.sql`ms.min_order_cost <= ${query.maxMinOrder}`);
-  if (query.freeDelivery) filters.push(Prisma.sql`ms.delivery_cost = 0`);
+  if (query.maxMinOrder) filters.push(Prisma.sql`o.min_order_cost <= ${query.maxMinOrder}`);
+  if (query.freeDelivery) filters.push(Prisma.sql`o.delivery_cost = 0`);
   return filters;
 }
 
@@ -45,16 +48,13 @@ async function offerFilters(query: SearchQuery): Promise<Prisma.Sql[]> {
  * CTE `keyed`: the matching offers with their supplier key; `lean` leaves out what only the list
  * shows (title, region, dates), which makes the summary's pass over all offers cheaper.
  */
-async function keyedOffers(query: SearchQuery, lean = false): Promise<Prisma.Sql> {
+async function keyedOffers(query: ListFilters, lean = false): Promise<Prisma.Sql> {
   const filters = await offerFilters(query);
   const where = filters.length ? Prisma.sql`WHERE ${Prisma.join(filters, " AND ")}` : Prisma.empty;
-  const listColumns = lean
-    ? Prisma.empty
-    : Prisma.sql`o.title, o.category_id, o.currency, o.last_seen_at, o.edited_at, ${OFFER_REGION_LABEL} AS region_label,`;
+  const listColumns = lean ? Prisma.empty : Prisma.sql`o.title, o.category_id, o.currency, o.last_seen_at, o.edited_at, o.region_label,`;
   return Prisma.sql`keyed AS (
-    SELECT o.id, o.source_url, o.source, o.price_from, o.price_unit, ${listColumns} ${OFFER_SUPPLIER_KEY} AS skey
-    FROM ${OFFERS_WITH_KEYS}
-    LEFT JOIN companies c ON c.id = COALESCE(o.company_id, ms.company_id)
+    SELECT o.id, o.product_id, o.source, o.price_from, o.price_unit, ${listColumns} o.skey
+    FROM ${OFFER_SEARCH}
     ${where}
   )`;
 }
@@ -68,15 +68,22 @@ type SummaryRow = {
 };
 
 export async function productSummary(query: SearchQuery): Promise<ProductSummary> {
-  const [row] = await db().$queryRaw<SummaryRow[]>(Prisma.sql`
-    WITH ${await keyedOffers(query, true)},
+  return cachedSummary(listFilters(query));
+}
+
+async function cachedSummary(query: ListFilters): Promise<ProductSummary> {
+  "use cache";
+  cacheLife("hours");
+  const keyed = await keyedOffers(query, true);
+  const [row] = await withSortMemory((tx) => tx.$queryRaw<SummaryRow[]>(Prisma.sql`
+    WITH ${keyed},
     -- One pass over the offers per product; the counts below run over products, not offers.
     -- A product's price and unit are its cheapest offer's, as in the product list.
     products AS (
-      SELECT source_url, min(source) AS source, min(price_from) AS price,
+      SELECT product_id, min(source) AS source, min(price_from) AS price,
              (array_agg(price_unit ORDER BY price_from NULLS LAST, id))[1] AS unit
       FROM keyed
-      GROUP BY source_url
+      GROUP BY product_id
     )
     SELECT (SELECT count(*)::int FROM products) AS products,
            (SELECT count(DISTINCT skey)::int FROM keyed) AS suppliers,
@@ -87,7 +94,7 @@ export async function productSummary(query: SearchQuery): Promise<ProductSummary
               FROM (SELECT unit, count(*)::int AS n, min(price)::float8 AS lo, max(price)::float8 AS hi,
                            percentile_cont(0.5) WITHIN GROUP (ORDER BY price)::float8 AS med
                     FROM products WHERE price IS NOT NULL AND unit IS NOT NULL
-                    GROUP BY unit ORDER BY count(*) DESC, unit LIMIT 1) u) AS unit_prices`);
+                    GROUP BY unit ORDER BY count(*) DESC, unit LIMIT 1) u) AS unit_prices`));
   return {
     products: row.products,
     suppliers: row.suppliers,
@@ -121,13 +128,20 @@ const ORDER: Record<ProductSort, Prisma.Sql> = {
 
 /** One page of products for the search; `total` comes from productSummary. */
 export async function searchProducts(query: SearchQuery, page: number, now: Date = new Date()): Promise<ProductHit[]> {
-  const seenCutoff = new Date(now.getTime() - NOT_SEEN_DAYS * 24 * 60 * 60 * 1000);
-  const editedCutoff = new Date(now);
-  editedCutoff.setMonth(editedCutoff.getMonth() - EDITED_MONTHS);
-  const rows = await db().$queryRaw<HitRow[]>(Prisma.sql`
-    WITH ${await keyedOffers(query)},
+  return cachedProducts(listFilters(query), query.sort, page, freshnessDay(now));
+}
+
+async function cachedProducts(query: ListFilters, sort: ProductSort, page: number, day: string): Promise<ProductHit[]> {
+  "use cache";
+  cacheLife("hours");
+  const cutoff = staleCutoffs(new Date(`${day}T00:00:00Z`));
+  const keyed = await keyedOffers(query);
+  const rows = await withSortMemory((tx) => tx.$queryRaw<HitRow[]>(Prisma.sql`
+    WITH ${keyed},
     products AS (
-      SELECT source_url, min(id) AS id, min(source) AS source,
+      -- product_id is the canonical id: the smallest of all the page's offers (P3), not only of
+      -- the matching ones.
+      SELECT product_id AS id, min(source) AS source,
              (array_agg(title ORDER BY id))[1] AS title,
              (array_agg(category_id ORDER BY id))[1] AS category_id,
              count(DISTINCT skey)::int AS suppliers,
@@ -136,23 +150,21 @@ export async function searchProducts(query: SearchQuery, page: number, now: Date
              (array_agg(currency ORDER BY price_from NULLS LAST, id))[1] AS currency,
              array_agg(DISTINCT region_label) FILTER (WHERE region_label IS NOT NULL) AS regions,
              max(last_seen_at) AS last_seen, max(edited_at) AS last_edited,
-             bool_or(last_seen_at >= ${seenCutoff} AND (edited_at IS NULL OR edited_at >= ${editedCutoff}::date)) AS has_fresh
+             bool_or(last_seen_at >= ${cutoff.seen} AND (edited_at IS NULL OR edited_at >= ${cutoff.edited}::date)) AS has_fresh
       FROM keyed
-      GROUP BY source_url
+      GROUP BY product_id
     ),
     page AS (
       SELECT * FROM products p
-      ORDER BY ${ORDER[query.sort]}
+      ORDER BY ${ORDER[sort]}
       LIMIT ${PRODUCT_PAGE_SIZE} OFFSET ${(page - 1) * PRODUCT_PAGE_SIZE}
     )
-    -- The canonical id is the smallest of all the page's offers, not only of the matching ones (P3);
-    -- looked up for this page's rows only.
-    SELECT (SELECT min(x.id) FROM offers x WHERE x.source_url = p.source_url) AS id, p.title, p.source, COALESCE(g.name || ' · ' || cat.name, cat.name) AS category_name, p.suppliers,
+    SELECT p.id, p.title, p.source, COALESCE(g.name || ' · ' || cat.name, cat.name) AS category_name, p.suppliers,
            p.min_price, p.max_price, p.unit, p.currency, p.regions, p.last_seen, p.last_edited, p.has_fresh
     FROM page p
     LEFT JOIN categories cat ON cat.id = p.category_id
     LEFT JOIN categories g ON g.id = cat.parent_id
-    ORDER BY ${ORDER[query.sort]}`);
+    ORDER BY ${ORDER[sort]}`));
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -311,7 +323,7 @@ export async function loadProduct(offerId: number, regions: readonly string[], n
 
   const [market, similar] = await Promise.all([
     first.category_id !== null ? loadMarketReferences([first.category_id], regions[0] ?? null) : Promise.resolve([]),
-    similarProducts(first.title, first.category_id, resolved.sourceUrl, suppliers.map((s) => s.key)),
+    similarProducts(first.title, first.category_id, resolved.canonicalId, suppliers.map((s) => s.key)),
   ]);
 
   return {
@@ -349,7 +361,7 @@ type SimilarRow = {
 export async function similarProducts(
   title: string,
   categoryId: number | null,
-  sourceUrl: string,
+  productId: number,
   ownSupplierKeys: readonly string[],
 ): Promise<SimilarProduct[]> {
   const words = similarityWords(title);
@@ -361,21 +373,21 @@ export async function similarProducts(
       SELECT replace(plainto_tsquery('russian', ${words})::text, '&', '|')::tsquery AS t
     ),
     hits AS (
-      SELECT o.id, o.source_url, o.source, o.title, o.price_from, o.price_unit, o.currency,
-             ${OFFER_SUPPLIER_KEY} AS skey, ts_rank(to_tsvector('russian', o.title), q.t) AS rank
-      FROM ${OFFERS_WITH_KEYS}
+      SELECT o.id, o.product_id, o.source, o.title, o.price_from, o.price_unit, o.currency,
+             o.skey, ts_rank(to_tsvector('russian', o.title), q.t) AS rank
+      FROM ${OFFER_SEARCH}
       CROSS JOIN q
-      WHERE ${sameCategory} AND o.source_url <> ${sourceUrl} AND to_tsvector('russian', o.title) @@ q.t
+      WHERE ${sameCategory} AND o.product_id <> ${productId} AND to_tsvector('russian', o.title) @@ q.t
     )
-    SELECT (SELECT min(x.id) FROM offers x WHERE x.source_url = hits.source_url) AS id,
+    SELECT product_id AS id,
            (array_agg(title ORDER BY id))[1] AS title, min(source) AS source,
            count(DISTINCT skey)::int AS suppliers, min(price_from)::float8 AS min_price,
            (array_agg(price_unit ORDER BY price_from NULLS LAST, id))[1] AS unit,
            (array_agg(currency ORDER BY price_from NULLS LAST, id))[1] AS currency,
            bool_and(skey = ANY(${[...ownSupplierKeys]}::text[])) AS same_supplier
     FROM hits
-    GROUP BY source_url
-    ORDER BY same_supplier, (min(price_from) IS NULL), max(rank) DESC, min(id)
+    GROUP BY product_id
+    ORDER BY same_supplier, (min(price_from) IS NULL), max(rank) DESC, product_id
     LIMIT ${SIMILAR_LIMIT}`);
   return rows.map((r) => ({
     id: r.id,
@@ -409,14 +421,14 @@ async function categoryStatsRows(): Promise<StatsRow[]> {
   "use cache";
   return db().$queryRaw<StatsRow[]>(Prisma.sql`
     WITH keyed AS (
-      SELECT o.source_url, o.price_from, o.category_id, COALESCE(cat.parent_id, cat.id) AS group_id, ${OFFER_SUPPLIER_KEY} AS skey
-      FROM ${OFFERS_WITH_KEYS}
+      SELECT o.product_id, o.price_from, o.category_id, COALESCE(cat.parent_id, cat.id) AS group_id, o.skey
+      FROM ${OFFER_SEARCH}
       JOIN categories cat ON cat.id = o.category_id
     ),
     -- A product (marketplace page) has one category, so product counts add up from here.
     products AS (
-      SELECT source_url, category_id, group_id, bool_or(price_from IS NOT NULL) AS priced
-      FROM keyed GROUP BY source_url, category_id, group_id
+      SELECT product_id, category_id, group_id, bool_or(price_from IS NOT NULL) AS priced
+      FROM keyed GROUP BY product_id, category_id, group_id
     ),
     pairs AS (SELECT DISTINCT category_id, group_id, skey FROM keyed),
     subgroups AS (

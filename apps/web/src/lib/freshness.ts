@@ -23,3 +23,18 @@ export function isStale(offer: FreshnessInput, now: Date = new Date()): boolean 
 export function updatedAt(offer: FreshnessInput): Date {
   return offer.editedAt ?? offer.lastSeenAt;
 }
+
+/** Cutoffs for the "fresh offer" flag in SQL: seen since `seen`, and not edited before `edited`. */
+export function staleCutoffs(now: Date): { seen: Date; edited: Date } {
+  const edited = new Date(now);
+  edited.setMonth(edited.getMonth() - EDITED_MONTHS);
+  return { seen: new Date(now.getTime() - NOT_SEEN_DAYS * DAY_MS), edited };
+}
+
+/**
+ * The day of `now` (UTC, "2026-12-02"). Cached lists (todo-FS-25) take it instead of the time, so
+ * a day shares one cache entry; freshness is then exact to the day.
+ */
+export function freshnessDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}

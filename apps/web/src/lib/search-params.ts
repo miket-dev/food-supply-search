@@ -32,6 +32,29 @@ export type SearchQuery = {
   sort: ProductSort;
 };
 
+/**
+ * What the supplier and product lists depend on (todo-FS-25: their cache key): not the page,
+ * selection, view or map point, so clicking through results reuses one cached search.
+ */
+export type ListFilters = Pick<
+  SearchQuery,
+  "q" | "category" | "regions" | "supplierType" | "entity" | "pricedOnly" | "activeOnly" | "maxMinOrder" | "freeDelivery"
+>;
+
+export function listFilters(query: SearchQuery): ListFilters {
+  return {
+    q: query.q,
+    category: query.category,
+    regions: [...query.regions].sort(),
+    supplierType: query.supplierType,
+    entity: query.entity,
+    pricedOnly: query.pricedOnly,
+    activeOnly: query.activeOnly,
+    maxMinOrder: query.maxMinOrder,
+    freeDelivery: query.freeDelivery,
+  };
+}
+
 type RawParams = Record<string, string | string[] | undefined>;
 
 // The last value wins: the form sends a hidden "priced=0" before the checkbox's "priced=1".

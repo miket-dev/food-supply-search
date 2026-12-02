@@ -1,23 +1,25 @@
 import "server-only";
 import { Prisma } from "@fss/db";
+import { cacheLife } from "next/cache";
 import { categoryIds } from "./categories-db";
-import { db } from "./db";
-import { EDITED_MONTHS, NOT_SEEN_DAYS } from "./freshness";
-import { OFFER_REGION_LABEL, OFFER_SUPPLIER_KEY, OFFERS_WITH_KEYS, productMatchFilters } from "./offer-sql";
+import { db, withSortMemory } from "./db";
+import { freshnessDay, staleCutoffs } from "./freshness";
+import { listMatchFilters, OFFER_SEARCH } from "./offer-sql";
 import { regionCodeFromName } from "./regions";
-import type { SearchQuery } from "./search-params";
+import { listFilters, type ListFilters, type SearchQuery } from "./search-params";
 import type { SupplierHit, SupplierPoint } from "./search-results";
 
 // Search over marketplace offers only (todo-FS-6, D4): an offer matches by category and text,
 // its supplier is found through the supplier key, and registry data is joined for display,
-// filters and ranking. Every value is a query parameter (lesson 7).
+// filters and ranking. Every value is a query parameter (lesson 7). Offers are read from the
+// narrow offer_search view and results are cached for hours (todo-FS-25): the data changes only
+// with imports.
 
 /** Distinct offer region labels with their region codes; a short list (one per region spelling). */
 async function regionLabels(): Promise<{ label: string; code: string | null }[]> {
+  "use cache";
   const rows = await db().$queryRaw<{ label: string }[]>(Prisma.sql`
-    SELECT DISTINCT ${OFFER_REGION_LABEL} AS label
-    FROM offers o LEFT JOIN marketplace_suppliers ms ON ms.id = o.marketplace_supplier_id
-    WHERE ${OFFER_REGION_LABEL} IS NOT NULL`);
+    SELECT DISTINCT region_label AS label FROM offer_search WHERE region_label IS NOT NULL`);
   return rows.map((r) => ({ label: r.label, code: regionCodeFromName(r.label) }));
 }
 
@@ -59,11 +61,17 @@ type HitRow = {
 
 /** All suppliers matching the search, unranked. The caller ranks, counts and pages them. */
 export async function searchSuppliers(query: SearchQuery, now: Date = new Date()): Promise<SupplierHit[]> {
-  const offerFilters = productMatchFilters(query.q, await categoryIds(query.category));
+  return cachedSuppliers(listFilters(query), freshnessDay(now));
+}
+
+async function cachedSuppliers(query: ListFilters, day: string): Promise<SupplierHit[]> {
+  "use cache";
+  cacheLife("hours");
+  const offerFilters = listMatchFilters(query.q, await categoryIds(query.category));
 
   if (query.regions.length) {
     const labels = await labelsForRegions(query.regions);
-    offerFilters.push(Prisma.sql`${OFFER_REGION_LABEL} = ANY(${labels}::text[])`);
+    offerFilters.push(Prisma.sql`o.region_label = ANY(${labels}::text[])`);
   }
 
   if (query.pricedOnly) offerFilters.push(Prisma.sql`o.price_from IS NOT NULL`);
@@ -76,28 +84,19 @@ export async function searchSuppliers(query: SearchQuery, now: Date = new Date()
   if (query.maxMinOrder) supplierFilters.push(Prisma.sql`cond.min_order_cost <= ${query.maxMinOrder}`);
   if (query.freeDelivery) supplierFilters.push(Prisma.sql`cond.free_delivery`);
 
-  const seenCutoff = new Date(now.getTime() - NOT_SEEN_DAYS * 24 * 60 * 60 * 1000);
-  const editedCutoff = new Date(now);
-  editedCutoff.setMonth(editedCutoff.getMonth() - EDITED_MONTHS);
+  const cutoff = staleCutoffs(new Date(`${day}T00:00:00Z`));
 
   const where = (filters: Prisma.Sql[]) =>
     filters.length ? Prisma.sql`WHERE ${Prisma.join(filters, " AND ")}` : Prisma.empty;
 
-  const rows = await db().$queryRaw<HitRow[]>(Prisma.sql`
+  const rows = await withSortMemory((tx) => tx.$queryRaw<HitRow[]>(Prisma.sql`
     WITH keyed AS (
+      -- Supplier key, region label and map point (todo-FS-21: the registry company's city; else
+      -- the marketplace supplier's price region; else the offer's city) come precomputed.
       SELECT o.id, o.source, o.title, o.price_from, o.price_unit, o.currency, o.last_seen_at, o.edited_at,
-             o.marketplace_supplier_id, o.supplier_url, o.city, ${OFFER_REGION_LABEL} AS region_label,
-             COALESCE(o.company_id, ms.company_id) AS company_id,
-             COALESCE(o.supplier_inn, ms.inn) AS inn,
-             COALESCE(ms.display_name, o.supplier_name, o.supplier_legal_name, ms.legal_name) AS marketplace_name,
-             ${OFFER_SUPPLIER_KEY} AS skey,
-             -- Map point (todo-FS-21): the registry company's city; else the marketplace supplier's
-             -- price region (napolke, M3); else the offer's city (productcenter).
-             CASE WHEN pc.id IS NOT NULL THEN pc.place_id WHEN ms.id IS NOT NULL THEN ms.place_id ELSE o.place_id END AS point_place,
-             CASE WHEN pc.id IS NOT NULL THEN pc.geo_precision WHEN ms.id IS NOT NULL THEN ms.geo_precision ELSE o.geo_precision END::text AS point_precision,
-             (pc.id IS NULL AND ms.id IS NOT NULL) AS point_price_region
-      FROM ${OFFERS_WITH_KEYS}
-      LEFT JOIN companies pc ON pc.id = COALESCE(o.company_id, ms.company_id)
+             o.marketplace_supplier_id, o.supplier_url, o.city, o.region_label, o.company_id, o.inn,
+             o.marketplace_name, o.skey, o.point_place, o.point_precision, o.point_price_region
+      FROM ${OFFER_SEARCH}
       ${where(offerFilters)}
     ),
     points AS (
@@ -115,7 +114,7 @@ export async function searchSuppliers(query: SearchQuery, now: Date = new Date()
              count(*)::int AS matching_offers,
              count(price_from)::int AS priced_offers,
              array_agg(DISTINCT source) AS sources,
-             bool_or(last_seen_at >= ${seenCutoff} AND (edited_at IS NULL OR edited_at >= ${editedCutoff}::date)) AS has_fresh,
+             bool_or(last_seen_at >= ${cutoff.seen} AND (edited_at IS NULL OR edited_at >= ${cutoff.edited}::date)) AS has_fresh,
              max(last_seen_at) AS last_seen,
              max(edited_at) AS last_edited,
              (array_agg(json_build_object('price', price_from::float8, 'unit', price_unit, 'currency', currency, 'source', source, 'title', title)
@@ -159,7 +158,7 @@ export async function searchSuppliers(query: SearchQuery, now: Date = new Date()
       FROM marketplace_suppliers x
       WHERE x.id = ANY(a.ms_ids)
     ) cond ON true
-    ${where(supplierFilters)}`);
+    ${where(supplierFilters)}`));
 
   return rows.map(toHit);
 }

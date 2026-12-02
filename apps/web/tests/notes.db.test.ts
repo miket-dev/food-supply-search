@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { authConfig, createSessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { authConfig, createSessionToken } from "@/lib/auth";
 import { dbAvailable, prepareTestDb, sql, truncateAll } from "./db";
 
 // Manager notes (todo-FS-23) on fss_test: the library and the Server Actions with and without a session.

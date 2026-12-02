@@ -7,6 +7,7 @@ from pathlib import Path
 import psycopg
 
 from .. import config
+from ..search.refresh import refresh_search
 from .load import geocode, import_places
 
 DEFAULT_FILE = config.REPO_ROOT / "data" / "raw" / "places" / "city.csv"
@@ -44,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Компании: {counts(s.companies)}")
             print(f"Предложения без компании: {counts(s.offers)}")
             print(f"Поставщики площадок: {counts(s.marketplace_suppliers)}")
+            # Map points changed: rebuild the web app's search views (FS-25).
+            print(f"Поисковые представления обновлены за {refresh_search(conn):.1f} с")
     return 0
 
 

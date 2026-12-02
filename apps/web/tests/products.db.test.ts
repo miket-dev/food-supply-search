@@ -1,9 +1,15 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseSearchParams } from "@/lib/search-params";
-import { dbAvailable, prepareTestDb, sql, truncateAll } from "./db";
+import { dbAvailable, prepareTestDb, refreshSearch, sql, truncateAll } from "./db";
 
 // The product slice (todo-FS-22) and the supplier card's offer table (P7) on fss_test.
-const lib = async () => ({ ...(await import("@/lib/products")), ...(await import("@/lib/supplier")) });
+// The lists read the offer_search view: rebuilt from the current test data before each use.
+const lib = async () => {
+  await refreshSearch();
+  return { ...(await import("@/lib/products")), ...(await import("@/lib/supplier")) };
+};
+// Cached lists call cacheLife(), which only works inside Next.js; outside it nothing is cached.
+vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
 const NOW = new Date();
 

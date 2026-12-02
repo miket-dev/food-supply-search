@@ -1,11 +1,17 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCompareRows } from "@/lib/compare";
 import { parseSearchParams } from "@/lib/search-params";
 import { buildSearchPage } from "@/lib/search-results";
-import { dbAvailable, prepareTestDb, sql, truncateAll } from "./db";
+import { dbAvailable, prepareTestDb, refreshSearch, sql, truncateAll } from "./db";
 
 // Imported lazily: db() must see DATABASE_URL pointed at the test database first.
-const lib = async () => ({ ...(await import("@/lib/search")), ...(await import("@/lib/supplier")) });
+// The lists read the offer_search view: rebuilt from the current test data before each use.
+const lib = async () => {
+  await refreshSearch();
+  return { ...(await import("@/lib/search")), ...(await import("@/lib/supplier")) };
+};
+// Cached lists call cacheLife(), which only works inside Next.js; outside it nothing is cached.
+vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
 const NOW = new Date();
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000);

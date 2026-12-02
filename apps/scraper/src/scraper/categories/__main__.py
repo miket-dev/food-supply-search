@@ -6,6 +6,7 @@ import sys
 import psycopg
 
 from .. import config
+from ..search.refresh import refresh_search
 from .load import NotEmptyError, run_apply, run_seed
 
 
@@ -31,6 +32,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Групп: {s.groups}, подгрупп: {s.subgroups}, правил: {s.rules}")
             return 0
         s = run_apply(conn)
+        # Categories changed: rebuild the web app's search views (FS-25).
+        seconds = refresh_search(conn)
     for source, total in s.offers_total.items():
         print(f"Предложения {source}: с категорией {share(s.offers[source], total)}")
     print(f"Цены Росстата: с категорией {share(s.prices, s.prices_total)}")
@@ -44,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nБез категории ({what}), чаще всего:")
             for value, count in items:
                 print(f"  {count:>7}  {value}")
+    print(f"\nПоисковые представления обновлены за {seconds:.1f} с")
     return 0
 
 

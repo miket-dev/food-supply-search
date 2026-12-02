@@ -48,12 +48,25 @@ export const OFFERS_WITH_KEYS = Prisma.sql`offers o
  * Returns the conditions to AND together; empty when neither is given.
  */
 export function productMatchFilters(q: string, categoryIds: readonly number[] | null): Prisma.Sql[] {
+  return matchFilters(q, categoryIds, Prisma.sql`to_tsvector('russian', o.title || ' ' || COALESCE(o.category_path, '')) @@ plainto_tsquery('russian', ${q})`);
+}
+
+/**
+ * FROM clause of the supplier and product lists (todo-FS-25): `offer_search`, a narrow
+ * materialized copy of offers with the supplier key, region label, map point and supplier
+ * filters precomputed (columns in the migration `*_offer_search`). Alias o.
+ */
+export const OFFER_SEARCH = Prisma.sql`offer_search o`;
+
+/** productMatchFilters over OFFER_SEARCH: full text through offer_search_text and its GIN index. */
+export function listMatchFilters(q: string, categoryIds: readonly number[] | null): Prisma.Sql[] {
+  return matchFilters(q, categoryIds, Prisma.sql`o.id IN (SELECT t.id FROM offer_search_text t WHERE t.tsv @@ plainto_tsquery('russian', ${q}))`);
+}
+
+function matchFilters(q: string, categoryIds: readonly number[] | null, fullText: Prisma.Sql): Prisma.Sql[] {
   const filters: Prisma.Sql[] = [];
   if (categoryIds) filters.push(Prisma.sql`o.category_id = ANY(${[...categoryIds]}::int[])`);
-  if (q) {
-    const fullText = Prisma.sql`to_tsvector('russian', o.title || ' ' || COALESCE(o.category_path, '')) @@ plainto_tsquery('russian', ${q})`;
-    filters.push(q.length >= 3 ? Prisma.sql`(${fullText} OR o.title ILIKE ${likePattern(q)})` : fullText);
-  }
+  if (q) filters.push(q.length >= 3 ? Prisma.sql`(${fullText} OR o.title ILIKE ${likePattern(q)})` : fullText);
   return filters;
 }
 

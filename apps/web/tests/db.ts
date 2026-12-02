@@ -53,3 +53,12 @@ export async function truncateAll(): Promise<void> {
        company_okveds, companies, places, crawl_pages, categories, market_prices, import_runs RESTART IDENTITY CASCADE`,
   );
 }
+
+/**
+ * Rebuilds the search views (todo-FS-25) from the test data: the lists read offer_search, which
+ * does not follow changes to offers until refreshed, as after an import.
+ */
+export async function refreshSearch(): Promise<void> {
+  await sql("REFRESH MATERIALIZED VIEW offer_search");
+  await sql("REFRESH MATERIALIZED VIEW offer_search_text");
+}

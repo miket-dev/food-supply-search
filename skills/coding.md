@@ -47,6 +47,7 @@ uv run python -m scraper.places import          # → places
 uv run python -m scraper.places geocode         # точки карты; запускать после каждого импорта
 uv run python -m scraper.categories seed        # стартовый справочник категорий (только в пустую базу)
 uv run python -m scraper.categories apply       # категории предложениям, компаниям, ценам Росстата
+uv run python -m scraper.search refresh         # поисковые представления веба (сами — в конце apply и geocode)
 bash scripts/export-hosting-db.sh               # дамп для хостинга: без данных company_okveds (~725 МБ)
 
 # проверки перед передачей работы (из apps/scraper)
@@ -288,6 +289,23 @@ npm run web:build                # production-сборка (урок 9: соби
   (`loadOfferPage`, регионы списком) постранично (`opage`, `ocat`); `card.offers` — до 500
   предложений для шапки, превью и сравнения, полные числа — `offerCount` / `matchingCount`.
   Счётчики `/categories` кэшируются `"use cache"` (одинаковы для всех, меняются импортом).
+- **Поисковые представления** (todo-FS-25): списки поставщиков и товаров, сводки, счётчики
+  категорий и похожие товары читают не `offers`, а материализованное представление `offer_search`
+  (`OFFER_SEARCH` в `lib/offer-sql.ts`): только нужные колонки, ключ поставщика, подпись региона,
+  точка карты и фильтры поставщика посчитаны заранее, `product_id` — канонический id товара.
+  Полнотекстовый поиск — через `offer_search_text` (GIN по `tsv`, `listMatchFilters`). Карточки
+  поставщика и товара читают `offers` (им нужны описания, выборка по индексу). Ключ и подпись
+  региона в миграции `*_offer_search` должны совпадать с `OFFER_SUPPLIER_KEY` /
+  `OFFER_REGION_LABEL`. Представления создаёт миграция Prisma (в `schema.prisma` их нет, Prisma их
+  не видит и не удаляет — проверено `migrate diff` и `migrate dev`); обновляет
+  `scraper.search refresh` (`CONCURRENTLY`), его вызывают `categories apply` и `places geocode`.
+  В тестах на БД — `refreshSearch()` из `tests/db.ts` перед запросом. Новые колонки — новой
+  миграцией (`DROP` + `CREATE MATERIALIZED VIEW`).
+- **Кэш списков** (todo-FS-25): `searchSuppliers`, `productSummary`, `searchProducts` — `"use
+  cache"` + `cacheLife("hours")`. Ключ — `listFilters(query)` (без страницы выдачи поставщиков,
+  выбранной строки, вида и точки карты) и день (`freshnessDay`): часы внутри кэша не читаются.
+  Тяжёлые запросы списков идут через `withSortMemory` (`SET LOCAL work_mem = '32MB'`: на хостинге
+  по умолчанию 4 МБ, и группировка уходила на диск). В тестах `next/cache` подменяется.
 - **Ранжирование** (`lib/ranking.ts`) — прозрачные баллы с плашками-причинами; цена в баллы не
   входит. Балл виден как «N из 6» (`ScoreBadge` в `components/ui.tsx`, разбор в подсказке и в
   превью), правила — над списком; веса, подписи и текст правил — только в `lib/ranking.ts`
