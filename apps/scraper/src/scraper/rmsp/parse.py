@@ -23,9 +23,25 @@ NAME_PREFIX = {"IP": "ИП", "KFH": "Глава КФХ"}
 _PREFIX_ADDRESS_TYPES = {"г.", "г", "Респ.", "респ.", "Респ", "город"}
 
 
-def is_food_wholesale(code: str) -> bool:
-    """ОКВЭД 46.3x (wholesale of food and beverages), without 46.35 (tobacco)."""
-    return code.startswith("46.3") and not code.startswith("46.35")
+# The import filter (todo-FS-1, D3 and E1). Codes are matched by prefix; exclusions win.
+WHOLESALE_PREFIXES = ("46.3",)  # wholesale of food and beverages
+PRODUCER_PREFIXES = tuple(f"10.{i}" for i in range(1, 9)) + ("11.",)  # food 10.1–10.8, drinks 11
+EXCLUDED_PREFIXES = ("46.35",)  # wholesale of tobacco (10.9 animal feed is simply not listed)
+
+
+def supplier_type_for(code: str) -> str | None:
+    """'wholesale' or 'producer' if the ОКВЭД code is in the import filter, else None."""
+    if code.startswith(EXCLUDED_PREFIXES):
+        return None
+    if code.startswith(WHOLESALE_PREFIXES):
+        return "wholesale"
+    if code.startswith(PRODUCER_PREFIXES):
+        return "producer"
+    return None
+
+
+def matches_filter(code: str) -> bool:
+    return supplier_type_for(code) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +79,7 @@ class CompanyRecord:
     okved_main: str | None
     okved_main_name: str | None
     okved_match: str  # main | extra | none
+    supplier_type: str  # wholesale | producer | other
     okveds: tuple[OkvedRecord, ...]
     products: tuple[ProductRecord, ...]
 
@@ -158,12 +175,13 @@ def parse_document(
 
     declared = _okveds(doc.find("СвОКВЭД"), "declared")
     main = next((o for o in declared if o.is_main), None)
-    if main is not None and is_food_wholesale(main.code):
-        okved_match = "main"
-    elif any(is_food_wholesale(o.code) for o in declared if not o.is_main):
-        okved_match = "extra"
+    main_type = supplier_type_for(main.code) if main is not None else None
+    if main_type is not None:
+        okved_match, supplier_type = "main", main_type
+    elif any(matches_filter(o.code) for o in declared if not o.is_main):
+        okved_match, supplier_type = "extra", "other"
     elif inn in known_inns:
-        okved_match = "none"
+        okved_match, supplier_type = "none", "other"
     else:
         return None
 
@@ -206,6 +224,7 @@ def parse_document(
         okved_main=main.code if main else None,
         okved_main_name=main.name if main else None,
         okved_match=okved_match,
+        supplier_type=supplier_type,
         okveds=tuple(declared + reported),
         products=products,
     )

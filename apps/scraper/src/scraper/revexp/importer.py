@@ -45,7 +45,7 @@ class ImportSummary:
 
 def collect(
     info: ArchiveInfo, known: dict[str, str], workers: int
-) -> tuple[dict[str, bool], ImportSummary]:
+) -> tuple[dict[str, tuple[bool, int]], ImportSummary]:
     summary = ImportSummary(info=info, known=Counter(known.values()))
     latest: dict[str, FinanceRecord] = {}
     for result in parse_archive(info.path, known.keys(), workers):
@@ -54,12 +54,13 @@ def collect(
             current = latest.get(record.inn)
             if current is None or record.year >= current.year:
                 latest[record.inn] = record
-    flags: dict[str, bool] = {}
+    flags: dict[str, tuple[bool, int]] = {}
     for inn, record in latest.items():
         match = known[inn]
-        flags[inn] = is_active(record.revenue)
+        active = is_active(record.revenue)
+        flags[inn] = (active, record.year)
         summary.found[match] += 1
-        summary.active[match] += flags[inn]
+        summary.active[match] += active
         summary.bands[(match, band(record.revenue))] += 1
         summary.years[record.year] += 1
     return flags, summary
@@ -79,7 +80,7 @@ def run_import(
     run_id = start_run(conn, SOURCE, info, {})
     try:
         flags, summary = collect(info, known, workers)
-        summary.counts = load_activity(conn, run_id, flags, summary.docs_read)
+        summary.counts = load_activity(conn, run_id, flags, summary.docs_read, info.source_url)
     except BaseException as exc:
         fail_run(conn, run_id, f"{type(exc).__name__}: {exc}")
         raise

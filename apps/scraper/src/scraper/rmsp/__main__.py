@@ -23,7 +23,24 @@ SUBGROUPS = {
     "46.37": "кофе, чай, специи",
     "46.38": "прочие продукты, включая рыбу",
     "46.39": "неспециализированная",
+    "10.1": "мясо и мясная продукция",
+    "10.2": "рыба и морепродукты",
+    "10.3": "переработка овощей и фруктов",
+    "10.4": "масла и жиры",
+    "10.5": "молочная продукция",
+    "10.6": "мука, крупы, крахмал",
+    "10.7": "хлеб, мучные кондитерские, макароны",
+    "10.8": "прочие продукты (сахар, кондитерка, чай, кофе, специи, готовые блюда)",
+    "11.0": "11.0 (группа целиком)",
+    "11.01": "крепкие напитки",
+    "11.02": "вино",
+    "11.03": "сидр и плодовые вина",
+    "11.04": "прочие сброженные напитки",
+    "11.05": "пиво",
+    "11.06": "солод",
+    "11.07": "безалкогольные напитки, вода",
 }
+TYPES = {"wholesale": "оптовики", "producer": "производители", "other": "доп. список"}
 
 
 def print_summary(summary: ImportSummary, elapsed: float, dry_run: bool) -> None:
@@ -32,13 +49,18 @@ def print_summary(summary: ImportSummary, elapsed: float, dry_run: bool) -> None
     out.write(f"\nАрхив: {info.name} (реестр на {info.data_date:%d.%m.%Y})\n")
     out.write(f"Прочитано записей реестра: {summary.docs_read:,}\n".replace(",", " "))
     matched = summary.by_match["main"] + summary.by_match["extra"]
-    out.write(f"Подходят под фильтр 46.3x: {matched:,}\n".replace(",", " "))
+    out.write(f"Подходят под фильтр (46.3x, 10.1–10.8, 11): {matched:,}\n".replace(",", " "))
     out.write(f"  основной код: {summary.by_match['main']:,}\n".replace(",", " "))
     out.write(f"  только доп. коды: {summary.by_match['extra']:,}\n".replace(",", " "))
     if summary.by_match["none"]:
         out.write(f"Больше не подходят (были раньше): {summary.by_match['none']}\n")
     out.write(
         "По типу: " + ", ".join(f"{k} {v}" for k, v in summary.by_entity.most_common()) + "\n"
+    )
+    out.write(
+        "По виду: "
+        + ", ".join(f"{TYPES.get(k, k)} {v}" for k, v in summary.by_type.most_common())
+        + "\n"
     )
 
     out.write("\nПодгруппы (основной код):\n")

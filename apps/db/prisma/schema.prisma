@@ -25,6 +25,16 @@ enum OkvedMatch {
   @@map("okved_match")
 }
 
+/// wholesale: main code 46.3x; producer: main code 10.1–10.8 or 11; other: main code outside the
+/// filter (the company is in the extra list).
+enum SupplierType {
+  wholesale
+  producer
+  other
+
+  @@map("supplier_type")
+}
+
 /// declared: codes the business declared (СвОКВЭД); reported: codes from statistical reporting (СвОКВЭДотч).
 enum OkvedKind {
   declared
@@ -61,6 +71,7 @@ model ImportRun {
   updated       Int          @default(0)
   leftRegistry  Int          @default(0) @map("left_registry")
   error         String?
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   companies Company[]
 
@@ -68,48 +79,51 @@ model ImportRun {
 }
 
 model Company {
-  id              Int        @id @default(autoincrement())
+  id              Int          @id @default(autoincrement())
   /// 10 digits for UL, 12 for IP / KFH
-  inn             String     @unique @db.VarChar(12)
-  entityType      EntityType @map("entity_type")
+  inn             String       @unique @db.VarChar(12)
+  entityType      EntityType   @map("entity_type")
   /// ОГРН (UL) or ОГРНИП (IP / KFH)
-  ogrn            String?    @db.VarChar(15)
+  ogrn            String?      @db.VarChar(15)
   /// Full name; for IP / KFH "ИП Фамилия Имя Отчество" (no separate name fields, see PO-DISCUSS.md #2)
-  nameFull        String     @map("name_full")
-  nameShort       String?    @map("name_short")
-  regionCode      String?    @map("region_code") @db.VarChar(2)
+  nameFull        String       @map("name_full")
+  nameShort       String?      @map("name_short")
+  regionCode      String?      @map("region_code") @db.VarChar(2)
   region          String?
   district        String?
   city            String?
   locality        String?
   /// КатСубМСП: 1 micro, 2 small, 3 medium
-  mspCategory     Int?       @map("msp_category") @db.SmallInt
-  mspIncludedAt   DateTime?  @map("msp_included_at") @db.Date
-  isNewMsp        Boolean    @default(false) @map("is_new_msp")
+  mspCategory     Int?         @map("msp_category") @db.SmallInt
+  mspIncludedAt   DateTime?    @map("msp_included_at") @db.Date
+  isNewMsp        Boolean      @default(false) @map("is_new_msp")
   /// ССЧР: average headcount, null when the registry has none
   employees       Int?
-  okvedMain       String?    @map("okved_main") @db.VarChar(8)
-  okvedMainName   String?    @map("okved_main_name")
-  okvedMatch      OkvedMatch @map("okved_match")
-  inMspRegistry   Boolean    @default(true) @map("in_msp_registry")
+  okvedMain       String?      @map("okved_main") @db.VarChar(8)
+  okvedMainName   String?      @map("okved_main_name")
+  okvedMatch      OkvedMatch   @map("okved_match")
+  supplierType    SupplierType @default(other) @map("supplier_type")
+  inMspRegistry   Boolean      @default(true) @map("in_msp_registry")
   /// Activity from accounting data (FS-2, revexp): true if revenue for the last reported year > 0,
   /// false if 0, null if no data (no report, new company, or IP / KFH). Raw sums are not kept.
-  isActive        Boolean?   @map("is_active")
+  isActive        Boolean?     @map("is_active")
   /// Registry dates (not wall-clock): first and last archive the company was seen in
-  firstSeenAt     DateTime   @map("first_seen_at") @db.Date
-  lastSeenAt      DateTime   @map("last_seen_at") @db.Date
-  lastImportRunId Int        @map("last_import_run_id")
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime   @default(now()) @map("updated_at") @db.Timestamptz
+  firstSeenAt     DateTime     @map("first_seen_at") @db.Date
+  lastSeenAt      DateTime     @map("last_seen_at") @db.Date
+  lastImportRunId Int          @map("last_import_run_id")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime     @default(now()) @map("updated_at") @db.Timestamptz
 
-  lastImportRun ImportRun        @relation(fields: [lastImportRunId], references: [id])
-  okveds        CompanyOkved[]
-  products      CompanyProduct[]
+  lastImportRun   ImportRun               @relation(fields: [lastImportRunId], references: [id])
+  okveds          CompanyOkved[]
+  products        CompanyProduct[]
+  activitySignals CompanyActivitySignal[]
 
   @@index([regionCode])
   @@index([okvedMain])
   @@index([okvedMatch, entityType])
   @@index([isActive])
+  @@index([supplierType])
   @@map("companies")
 }
 
@@ -120,6 +134,7 @@ model CompanyOkved {
   name      String?
   isMain    Boolean   @map("is_main")
   version   String?   @db.VarChar(4)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
@@ -130,14 +145,36 @@ model CompanyOkved {
 
 /// Products the business reports making (СвПрод)
 model CompanyProduct {
-  id         Int     @id @default(autoincrement())
-  companyId  Int     @map("company_id")
-  code       String  @db.VarChar(20)
+  id         Int      @id @default(autoincrement())
+  companyId  Int      @map("company_id")
+  code       String   @db.VarChar(20)
   name       String
-  innovative Boolean @default(false)
+  innovative Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
   @@map("company_products")
+}
+
+/// Evidence that a company is (or is not) operating, as plain text, one row per signal
+/// (todo-FS-2, A1–A3). Each source replaces only its own signals on every import.
+model CompanyActivitySignal {
+  id         Int       @id @default(autoincrement())
+  companyId  Int       @map("company_id")
+  /// Plain-text signal, e.g. "Подаёт бухотчётность: доходы за 2025 год больше нуля"
+  signal     String
+  /// Source key: rmsp, revexp, productcenter, ...
+  source     String
+  sourceUrl  String?   @map("source_url")
+  /// Date the signal is true as of
+  observedAt DateTime? @map("observed_at") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([source])
+  @@map("company_activity_signals")
 }

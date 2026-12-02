@@ -22,20 +22,25 @@ def known_legal_entities(conn: psycopg.Connection) -> dict[str, str]:
 
 
 def load_activity(
-    conn: psycopg.Connection, run_id: int, flags: dict[str, bool], docs_read: int
+    conn: psycopg.Connection,
+    run_id: int,
+    flags: dict[str, tuple[bool, int]],
+    docs_read: int,
+    source_url: str,
 ) -> LoadCounts:
-    """Set is_active from flags (INN -> bool); legal entities not in flags get NULL (no data).
+    """Set is_active from flags (INN -> (active, reporting year)); legal entities not in flags
+    get NULL (no data). Also replaces this source's activity signals (todo-FS-2, A2/A3).
 
     One transaction: either the whole archive is applied or nothing is.
     """
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
-            "CREATE TEMP TABLE stage_activity (inn text PRIMARY KEY, is_active boolean) "
-            "ON COMMIT DROP"
+            "CREATE TEMP TABLE stage_activity "
+            "(inn text PRIMARY KEY, is_active boolean, year smallint) ON COMMIT DROP"
         )
-        with cur.copy("COPY stage_activity (inn, is_active) FROM STDIN") as copy:
-            for inn, active in flags.items():
-                copy.write_row((inn, active))
+        with cur.copy("COPY stage_activity (inn, is_active, year) FROM STDIN") as copy:
+            for inn, (active, year) in flags.items():
+                copy.write_row((inn, active, year))
         cur.execute(
             """UPDATE companies c SET is_active = s.is_active, updated_at = now()
                  FROM stage_activity s
@@ -49,6 +54,21 @@ def load_activity(
                   AND NOT EXISTS (SELECT 1 FROM stage_activity s WHERE s.inn = c.inn)"""
         )
         changed += cur.rowcount
+        cur.execute(
+            """DELETE FROM company_activity_signals a USING companies c
+                WHERE a.company_id = c.id AND a.source = 'revexp' AND c.entity_type = 'UL'"""
+        )
+        cur.execute(
+            """INSERT INTO company_activity_signals
+                      (company_id, signal, source, source_url, observed_at)
+               SELECT c.id,
+                      'Подаёт бухотчётность: доходы за ' || s.year || ' год '
+                      || CASE WHEN s.is_active THEN 'больше нуля' ELSE 'равны нулю' END,
+                      'revexp', %s, make_date(s.year, 12, 31)
+                 FROM stage_activity s JOIN companies c ON c.inn = s.inn
+                WHERE c.entity_type = 'UL'""",
+            (source_url,),
+        )
         cur.execute(
             """SELECT count(*) FILTER (WHERE is_active),
                       count(*) FILTER (WHERE NOT is_active),

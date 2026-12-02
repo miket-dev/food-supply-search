@@ -89,7 +89,7 @@ def activity(conn) -> dict[str, bool | None]:
 
 @pytest.fixture
 def companies_db(db, sample_archive):
-    """Test database with the rmsp sample companies imported (3 UL, 1 IP, 1 KFH)."""
+    """Test database with the rmsp sample companies imported (5 UL, 2 IP, 1 KFH)."""
     run_rmsp_import(db, sample_archive)
     return db
 
@@ -102,8 +102,11 @@ def test_sets_activity_for_legal_entities_only(companies_db, tmp_path, revexp_xm
         "6600000008": True,
         "780400000004": None,  # IP untouched
         "780400000005": None,  # KFH untouched
+        "5000000009": None,  # legal entity without a revexp row: no data
+        "500000000010": None,  # IP untouched
+        "5000000012": None,  # legal entity without a revexp row: no data
     }
-    assert (summary.counts.active, summary.counts.inactive, summary.counts.no_data) == (2, 1, 0)
+    assert (summary.counts.active, summary.counts.inactive, summary.counts.no_data) == (2, 1, 2)
     (run,) = rows(
         companies_db,
         "SELECT source, status::text, matched FROM import_runs WHERE source = 'revexp'",
@@ -162,3 +165,30 @@ def test_failed_import_writes_nothing(companies_db, tmp_path):
         ("failed",)
     ]
     assert set(activity(companies_db).values()) == {None}
+
+
+def revexp_signals(conn):
+    return sorted(
+        rows(
+            conn,
+            "SELECT c.inn, a.signal, a.observed_at::text FROM company_activity_signals a "
+            "JOIN companies c ON c.id = a.company_id WHERE a.source = 'revexp'",
+        )
+    )
+
+
+def test_activity_signals_from_accounts(companies_db, tmp_path, revexp_xml):
+    archive = make_archive(tmp_path, {"p.xml": revexp_xml}, ARCHIVE)
+    run_import(companies_db, archive)
+    expected = [
+        ("4700000003", "Подаёт бухотчётность: доходы за 2025 год равны нулю", "2025-12-31"),
+        ("6600000008", "Подаёт бухотчётность: доходы за 2025 год больше нуля", "2025-12-31"),
+        ("7700000001", "Подаёт бухотчётность: доходы за 2025 год больше нуля", "2025-12-31"),
+    ]
+    assert revexp_signals(companies_db) == expected
+    run_import(companies_db, archive)  # idempotent
+    assert revexp_signals(companies_db) == expected
+    # registry signals are not touched by revexp
+    assert rows(
+        companies_db, "SELECT count(*) > 0 FROM company_activity_signals WHERE source = 'rmsp'"
+    ) == [(True,)]

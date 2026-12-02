@@ -6,7 +6,7 @@ import pytest
 from lxml import etree
 
 from scraper.rmsp import UnsupportedArchiveError, archive_info
-from scraper.rmsp.parse import is_food_wholesale, parse_archive, parse_stream
+from scraper.rmsp.parse import parse_archive, parse_stream, supplier_type_for
 
 
 def parse(xml: bytes, known=frozenset(), exclude_ip=False):
@@ -17,35 +17,57 @@ def parse(xml: bytes, known=frozenset(), exclude_ip=False):
 @pytest.mark.parametrize(
     ("code", "expected"),
     [
-        ("46.31", True),
-        ("46.3", True),
-        ("46.38.1", True),
-        ("46.39", True),
-        ("46.35", False),
-        ("46.35.1", False),
-        ("46.2", False),
-        ("46.41", False),
-        ("10.31", False),
+        ("46.31", "wholesale"),
+        ("46.3", "wholesale"),
+        ("46.38.1", "wholesale"),
+        ("46.35", None),  # tobacco wholesale
+        ("46.35.1", None),
+        ("46.2", None),
+        ("46.41", None),
+        ("10.11", "producer"),
+        ("10.51", "producer"),
+        ("10.89.1", "producer"),
+        ("10.91", None),  # animal feed
+        ("11.01", "producer"),  # spirits (alcohol is in, E1)
+        ("11.07", "producer"),
+        ("12.00", None),  # tobacco products
+        ("01.13", None),
     ],
 )
-def test_is_food_wholesale(code, expected):
-    assert is_food_wholesale(code) is expected
+def test_supplier_type_for(code, expected):
+    assert supplier_type_for(code) == expected
 
 
 def test_filter_and_match_kind(sample_xml):
     docs_read, companies = parse(sample_xml)
-    assert docs_read == 8
+    assert docs_read == 13
     assert set(companies) == {
         "7700000001",
         "4700000003",
         "780400000004",
         "780400000005",
         "6600000008",
+        "5000000009",
+        "500000000010",
+        "5000000012",
     }
     assert companies["7700000001"].okved_match == "main"
     assert companies["6600000008"].okved_match == "main"  # whole group 46.3
     assert companies["4700000003"].okved_match == "extra"
     assert companies["780400000005"].okved_match == "extra"
+    assert companies["5000000009"].okved_match == "main"
+
+
+def test_supplier_types(sample_xml):
+    _, companies = parse(sample_xml)
+    types = {inn: (c.okved_match, c.supplier_type) for inn, c in companies.items()}
+    assert types["7700000001"] == ("main", "wholesale")
+    assert types["5000000009"] == ("main", "producer")  # 10.51 dairy
+    assert types["500000000010"] == ("main", "producer")  # IP, 11.07 soft drinks
+    assert types["5000000012"] == ("extra", "other")  # 70.22 + extra 10.89
+    assert types["4700000003"] == ("extra", "other")
+    assert "5000000011" not in companies  # 10.91 animal feed
+    assert "5000000013" not in companies  # 12.00 tobacco
 
 
 def test_legal_entity_fields(sample_xml):
@@ -136,8 +158,8 @@ def test_parse_archive_sequential_and_parallel(tmp_path, sample_xml):
     archive = make_archive(tmp_path, {"a.xml": sample_xml, "b/c.xml": sample_xml})
     for workers in (1, 2):
         results = list(parse_archive(archive, workers=workers))
-        assert sum(r.docs_read for r in results) == 16
-        assert sum(len(r.companies) for r in results) == 10
+        assert sum(r.docs_read for r in results) == 26
+        assert sum(len(r.companies) for r in results) == 16
 
 
 def test_archive_info():

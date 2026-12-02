@@ -31,7 +31,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Поток данных сейчас (FS-1):** `scripts/download-rmsp.sh` скачивает архив реестра МСП →
 `apps/scraper` (`python -m scraper.rmsp import`) потоково разбирает 7,6 тыс. XML-файлов в
-несколько процессов, отбирает ОКВЭД 46.3x и пишет в `companies` (+ `company_okveds`,
+несколько процессов, отбирает оптовиков (ОКВЭД 46.3x) и производителей продуктов и напитков
+(10.1–10.8, 11; `companies.supplier_type`) и пишет в `companies` (+ `company_okveds`,
 `company_products`) одной транзакцией; каждый запуск фиксируется в `import_runs`.
 **FS-2:** `scripts/download-revexp.sh` → `python -m scraper.revexp import` по доходам из
 бухотчётности проставляет юрлицам `companies.is_active` (суммы не хранятся). Следующие задачи

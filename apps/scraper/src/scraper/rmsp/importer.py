@@ -12,12 +12,18 @@ from .load import LoadCounts, known_inns, load_companies
 from .parse import CompanyRecord, parse_archive
 
 
+def subgroup(code: str) -> str:
+    """Summary bucket: 46.31…46.39, 10.1…10.8, 11.01…11.07."""
+    return code[:4] if code.startswith("10.") else code[:5]
+
+
 @dataclass
 class ImportSummary:
     info: ArchiveInfo
     docs_read: int = 0
     by_entity: Counter = field(default_factory=Counter)
     by_match: Counter = field(default_factory=Counter)
+    by_type: Counter = field(default_factory=Counter)  # supplier_type, main and extra matches
     by_subgroup: Counter = field(default_factory=Counter)  # main-code subgroup, main matches
     by_region: Counter = field(default_factory=Counter)  # main and extra matches
     run_id: int | None = None
@@ -28,9 +34,10 @@ class ImportSummary:
         if company.okved_match == "none":
             return
         self.by_entity[company.entity_type] += 1
+        self.by_type[company.supplier_type] += 1
         self.by_region[(company.region_code or "??", company.region or "?")] += 1
         if company.okved_match == "main" and company.okved_main:
-            self.by_subgroup[company.okved_main[:5]] += 1
+            self.by_subgroup[subgroup(company.okved_main)] += 1
 
 
 def parse_all(

@@ -26,7 +26,7 @@ CREATE TEMP TABLE stage_companies (
     inn text PRIMARY KEY, entity_type text, ogrn text, name_full text, name_short text,
     region_code text, region text, district text, city text, locality text,
     msp_category smallint, msp_included_at date, is_new_msp boolean, employees integer,
-    okved_main text, okved_main_name text, okved_match text
+    okved_main text, okved_main_name text, okved_match text, supplier_type text
 ) ON COMMIT DROP;
 CREATE TEMP TABLE stage_okveds (
     inn text, kind text, code text, name text, is_main boolean, version text
@@ -34,6 +34,7 @@ CREATE TEMP TABLE stage_okveds (
 CREATE TEMP TABLE stage_products (
     inn text, code text, name text, innovative boolean
 ) ON COMMIT DROP;
+CREATE TEMP TABLE left_companies (id integer PRIMARY KEY, last_seen_at date) ON COMMIT DROP;
 """
 
 _UPSERT = """
@@ -41,12 +42,13 @@ WITH up AS (
     INSERT INTO companies (
         inn, entity_type, ogrn, name_full, name_short, region_code, region, district, city,
         locality, msp_category, msp_included_at, is_new_msp, employees, okved_main,
-        okved_main_name, okved_match, in_msp_registry, first_seen_at, last_seen_at,
+        okved_main_name, okved_match, supplier_type, in_msp_registry, first_seen_at, last_seen_at,
         last_import_run_id, updated_at
     )
     SELECT inn, entity_type::entity_type, ogrn, name_full, name_short, region_code, region,
            district, city, locality, msp_category, msp_included_at, is_new_msp, employees,
-           okved_main, okved_main_name, okved_match::okved_match, true, %(data_date)s,
+           okved_main, okved_main_name, okved_match::okved_match,
+           supplier_type::supplier_type, true, %(data_date)s,
            %(data_date)s, %(run_id)s, now()
     FROM stage_companies
     ON CONFLICT (inn) DO UPDATE SET
@@ -57,7 +59,8 @@ WITH up AS (
         msp_category = EXCLUDED.msp_category, msp_included_at = EXCLUDED.msp_included_at,
         is_new_msp = EXCLUDED.is_new_msp, employees = EXCLUDED.employees,
         okved_main = EXCLUDED.okved_main, okved_main_name = EXCLUDED.okved_main_name,
-        okved_match = EXCLUDED.okved_match, in_msp_registry = true,
+        okved_match = EXCLUDED.okved_match, supplier_type = EXCLUDED.supplier_type,
+        in_msp_registry = true,
         last_seen_at = EXCLUDED.last_seen_at, last_import_run_id = EXCLUDED.last_import_run_id,
         updated_at = now()
     RETURNING (xmax = 0) AS was_inserted
@@ -81,10 +84,45 @@ SELECT c.id, sp.code, sp.name, sp.innovative
 # Companies imported before but absent from this (complete) archive left the registry.
 # With exclude_ip only legal entities were read, so only they can be judged.
 _MARK_LEFT = """
-UPDATE companies SET in_msp_registry = false, updated_at = now()
- WHERE in_msp_registry
-   AND last_import_run_id <> %(run_id)s
-   AND (NOT %(exclude_ip)s OR entity_type = 'UL')
+WITH left_now AS (
+    UPDATE companies SET in_msp_registry = false, updated_at = now()
+     WHERE in_msp_registry
+       AND last_import_run_id <> %(run_id)s
+       AND (NOT %(exclude_ip)s OR entity_type = 'UL')
+    RETURNING id, last_seen_at
+)
+INSERT INTO left_companies (id, last_seen_at) SELECT id, last_seen_at FROM left_now
+"""
+
+# Activity signals from the registry (todo-FS-2, A2/A3): this source replaces only its own
+# signals, for the companies this run saw or marked as left.
+_SIGNALS_DELETE = """
+DELETE FROM company_activity_signals a
+ USING companies c
+ WHERE a.company_id = c.id AND a.source = 'rmsp'
+   AND (c.inn IN (SELECT inn FROM stage_companies) OR c.id IN (SELECT id FROM left_companies))
+"""
+_SIGNALS_EMPLOYEES = """
+INSERT INTO company_activity_signals (company_id, signal, source, source_url, observed_at)
+SELECT c.id, 'Среднесписочная численность — ' || s.employees || ' чел. (реестр МСП)',
+       'rmsp', %(source_url)s, %(data_date)s
+  FROM stage_companies s JOIN companies c ON c.inn = s.inn
+ WHERE s.employees > 0
+"""
+_SIGNALS_NEW = """
+INSERT INTO company_activity_signals (company_id, signal, source, source_url, observed_at)
+SELECT c.id, 'Вновь созданная компания, в реестре МСП с '
+             || coalesce(to_char(s.msp_included_at, 'DD.MM.YYYY'), 'неизвестной даты'),
+       'rmsp', %(source_url)s, %(data_date)s
+  FROM stage_companies s JOIN companies c ON c.inn = s.inn
+ WHERE s.is_new_msp
+"""
+_SIGNALS_LEFT = """
+INSERT INTO company_activity_signals (company_id, signal, source, source_url, observed_at)
+SELECT l.id, 'Выбыла из реестра МСП (последний раз в реестре — '
+             || to_char(l.last_seen_at, 'DD.MM.YYYY') || ')',
+       'rmsp', %(source_url)s, %(data_date)s
+  FROM left_companies l
 """
 
 
@@ -114,7 +152,7 @@ def load_companies(
         with cur.copy(
             "COPY stage_companies (inn, entity_type, ogrn, name_full, name_short, region_code, "
             "region, district, city, locality, msp_category, msp_included_at, is_new_msp, "
-            "employees, okved_main, okved_main_name, okved_match) FROM STDIN"
+            "employees, okved_main, okved_main_name, okved_match, supplier_type) FROM STDIN"
         ) as copy:
             for c in companies:
                 copy.write_row(
@@ -136,6 +174,7 @@ def load_companies(
                         c.okved_main,
                         c.okved_main_name,
                         c.okved_match,
+                        c.supplier_type,
                     )
                 )
         with cur.copy(
@@ -149,12 +188,20 @@ def load_companies(
                 for p in c.products:
                     copy.write_row((c.inn, p.code, p.name, p.innovative))
 
-        params = {"data_date": info.data_date, "run_id": run_id, "exclude_ip": exclude_ip}
+        params = {
+            "data_date": info.data_date,
+            "run_id": run_id,
+            "exclude_ip": exclude_ip,
+            "source_url": info.source_url,
+        }
         cur.execute(_UPSERT, params)
         inserted, updated = cur.fetchone()
         cur.execute(_REPLACE_CHILDREN)
         cur.execute(_MARK_LEFT, params)
         left = cur.rowcount
+        cur.execute(_SIGNALS_DELETE)
+        for sql in (_SIGNALS_EMPLOYEES, _SIGNALS_NEW, _SIGNALS_LEFT):
+            cur.execute(sql, params)
         finish_run(
             cur,
             run_id,
