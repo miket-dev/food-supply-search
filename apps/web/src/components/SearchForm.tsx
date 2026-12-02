@@ -8,17 +8,32 @@ import type { SearchQuery } from "@/lib/search-params";
 
 const select = "h-9 rounded-full border border-line-2 bg-white px-3 text-[13px]";
 
-/** GET form: the search lives in the URL. Selects and checkboxes apply at once. */
-export function SearchForm({ query, categories }: { query: SearchQuery; categories: readonly CategoryGroup[] }) {
+/**
+ * GET form: the search lives in the URL. Selects and checkboxes apply at once. `action` is the page
+ * it searches on ("/" suppliers, "/products", a category page); a category page fixes the category
+ * in its path, so it hides the category select (`showCategory`).
+ */
+export function SearchForm({
+  query,
+  categories,
+  action = "/",
+  showCategory = true,
+}: {
+  query: SearchQuery;
+  categories: readonly CategoryGroup[];
+  action?: string;
+  showCategory?: boolean;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const submit = () => form.current?.requestSubmit();
   const regionValue = query.regions.join(",");
   const knownRegion = regionValue === "" || REGION_PRESETS.some((p) => p.codes.join(",") === regionValue) || query.regions.length === 1;
 
   return (
-    <Form ref={form} action="/" className="flex flex-col gap-3.5" role="search">
-      {/* A new search stays on the map when the map is open (todo-FS-21). */}
+    <Form ref={form} action={action} className="flex flex-col gap-3.5" role="search">
+      {/* A new search stays on the map when the map is open (todo-FS-21) and keeps the product order (FS-22). */}
       {query.view === "map" && <input type="hidden" name="view" value="map" />}
+      {query.sort !== "suppliers" && <input type="hidden" name="sort" value={query.sort} />}
       <label className="relative block">
         <span className="sr-only">Товар</span>
         <svg className="absolute top-1/2 left-[22px] -translate-y-1/2" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0C0C0D" strokeWidth="1.8" aria-hidden="true">
@@ -38,6 +53,7 @@ export function SearchForm({ query, categories }: { query: SearchQuery; categori
       </label>
 
       <div className="flex flex-wrap items-center gap-2">
+        {showCategory && (
         <label>
           <span className="sr-only">Категория</span>
           <select name="cat" defaultValue={query.category ?? ""} onChange={submit} className={select}>
@@ -54,6 +70,7 @@ export function SearchForm({ query, categories }: { query: SearchQuery; categori
             ))}
           </select>
         </label>
+        )}
         <label>
           <span className="sr-only">Регион</span>
           <select name="region" defaultValue={regionValue} onChange={submit} className={select}>

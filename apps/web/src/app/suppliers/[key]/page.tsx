@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { CompareButton } from "@/components/CompareButton";
+import { MarketReferences } from "@/components/MarketReference";
 import { Badge, Card, ExternalLink, NoData, RegistryChip, SectionTitle } from "@/components/ui";
 import { categoryLabel } from "@/lib/categories";
 import { loadCategoryTree } from "@/lib/categories-db";
@@ -15,14 +16,27 @@ import {
   formatPrice,
   formatRubles,
   mspCategoryLabel,
+  plural,
   sourceLabel,
   supplierTypeLabel,
 } from "@/lib/format";
 import { updatedAt } from "@/lib/freshness";
 import { regionName } from "@/lib/regions";
 import { mailtoHref, safeHttpUrl, telHref } from "@/lib/safe-url";
-import { parseSearchParams, searchHref, type SearchQuery } from "@/lib/search-params";
-import { loadSupplier, type MarketplaceConditions, type SupplierCard, type SupplierContact, type SupplierOffer } from "@/lib/supplier";
+import { contextParams, parseSearchParams, searchHref, type SearchQuery } from "@/lib/search-params";
+import {
+  loadOfferCategories,
+  loadSupplier,
+  loadSupplierOffers,
+  OFFER_PAGE_SIZE,
+  type MarketplaceConditions,
+  type OfferCategory,
+  type OfferPage,
+  type SupplierCard,
+  type SupplierContact,
+  type SupplierOffer,
+} from "@/lib/supplier";
+import { parseId } from "@/lib/supplier-key";
 
 export const metadata: Metadata = { title: "Поставщик · Поиск поставщиков" };
 
@@ -39,9 +53,16 @@ export default function SupplierPage({ params, searchParams }: PageProps<"/suppl
 async function Supplier({ params, searchParams }: Pick<PageProps<"/suppliers/[key]">, "params" | "searchParams">) {
   const [{ key }, raw] = await Promise.all([params, searchParams]);
   const query = parseSearchParams(raw);
+  const state = offerTableParams(raw);
+  const context = { q: query.q, category: query.category };
   await connection();
-  const [card, tree] = await Promise.all([loadSupplier(key, { q: query.q, category: query.category }), loadCategoryTree()]);
-  if (!card) notFound();
+  const [card, tree, table, categories] = await Promise.all([
+    loadSupplier(key, context),
+    loadCategoryTree(),
+    loadSupplierOffers(key, context, state.page, state.categoryId),
+    loadOfferCategories(key),
+  ]);
+  if (!card || !table) notFound();
 
   const searchLabel = [query.q, categoryLabel(tree, query.category), query.regions.map((c) => regionName(c)).join(", ")].filter(Boolean).join(" · ");
   const matching = card.offers.filter((o) => o.matches);
@@ -109,8 +130,8 @@ async function Supplier({ params, searchParams }: Pick<PageProps<"/suppliers/[ke
 
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
-          <Offers card={card} query={query} />
-          <Market card={card} />
+          <Offers card={card} query={query} table={table} categories={categories} state={state} />
+          <MarketReferences market={card.market} />
           <Conditions card={card} query={query} />
           <Company card={card} />
         </div>
@@ -127,14 +148,42 @@ function offerUpdated(o: SupplierOffer): string {
   return o.editedAt ? `изменено ${formatAgo(o.editedAt)}` : `проверено ${formatAgo(o.lastSeenAt)}`;
 }
 
-function Offers({ card, query }: { card: SupplierCard; query: SearchQuery }) {
+/** Offer table state in the card's URL (P7): `opage` and `ocat`, next to the search context. */
+function offerTableParams(raw: Record<string, string | string[] | undefined>): { page: number; categoryId: number | null } {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[v.length - 1] : v) ?? "";
+  const page = parseId(one(raw.opage));
+  return { page: page !== null && page <= MAX_OFFER_PAGE ? page : 1, categoryId: parseId(one(raw.ocat)) };
+}
+
+const MAX_OFFER_PAGE = 1000;
+
+function Offers({
+  card,
+  query,
+  table,
+  categories,
+  state,
+}: {
+  card: SupplierCard;
+  query: SearchQuery;
+  table: OfferPage;
+  categories: OfferCategory[];
+  state: { page: number; categoryId: number | null };
+}) {
   const hasContext = Boolean(query.q || query.category);
-  const matching = card.offers.filter((o) => o.matches);
-  const others = card.offers.filter((o) => !o.matches);
-  const stale = card.offers.filter((o) => o.stale).length;
-  if (!card.offers.length) {
+  const context = contextParams(query);
+  const href = (over: { page?: number; categoryId?: number | null }) => {
+    const params = new URLSearchParams(context);
+    const page = over.page ?? 1;
+    const categoryId = over.categoryId === undefined ? state.categoryId : over.categoryId;
+    if (categoryId) params.set("ocat", String(categoryId));
+    if (page > 1) params.set("opage", String(page));
+    const text = params.toString();
+    return `/suppliers/${card.key}${text ? `?${text}` : ""}#offers`;
+  };
+  if (!card.offerCount) {
     return (
-      <section>
+      <section id="offers">
         <SectionTitle title="Предложения на площадках" />
         <Card className="p-5">
           <NoData>Предложений на площадках нет — только данные реестра.</NoData>
@@ -142,12 +191,29 @@ function Offers({ card, query }: { card: SupplierCard; query: SearchQuery }) {
       </section>
     );
   }
+  const pageCount = Math.max(1, Math.ceil(table.total / OFFER_PAGE_SIZE));
+  const stale = table.offers.filter((o) => o.stale).length;
+  const firstOther = hasContext ? table.offers.findIndex((o) => !o.matches) : -1;
+  const chip = (on: boolean) =>
+    `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] no-underline ${on ? "border-ink bg-ink text-white" : "border-line-2 bg-white hover:border-ink"}`;
   return (
-    <section>
+    <section id="offers" className="scroll-mt-6">
       <SectionTitle
         title="Предложения на площадках"
-        note={`${card.offers.length}${hasContext ? ` · по запросу ${matching.length}` : ""}${stale ? ` · старые приглушены (${stale})` : ""} · нажмите на строку — подробности`}
+        note={`${card.offerCount} ${plural(card.offerCount, ["товар", "товара", "товаров"])}${hasContext ? ` · по запросу ${card.matchingCount}` : ""}${stale ? ` · старые приглушены` : ""} · нажмите на строку — подробности`}
       />
+      {categories.length > 1 && (
+        <nav aria-label="Категории товаров поставщика" className="mb-3.5 flex flex-wrap gap-2">
+          <Link href={href({ categoryId: null })} scroll={false} className={chip(state.categoryId === null)} aria-current={state.categoryId === null ? "page" : undefined}>
+            Все <span className="tnum text-[11px] opacity-70">{card.offerCount}</span>
+          </Link>
+          {categories.map((c) => (
+            <Link key={c.id} href={href({ categoryId: c.id })} scroll={false} className={chip(state.categoryId === c.id)} aria-current={state.categoryId === c.id ? "page" : undefined}>
+              {c.name} <span className="tnum text-[11px] opacity-70">{c.products}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <Card className="overflow-x-auto">
         <div className="min-w-[600px]">
           <div className="tnum grid grid-cols-[minmax(0,1fr)_130px_110px_150px] gap-4 border-b border-line px-5 py-3 text-[11px] tracking-[.06em] text-muted uppercase">
@@ -156,66 +222,45 @@ function Offers({ card, query }: { card: SupplierCard; query: SearchQuery }) {
             <span>Мин. партия</span>
             <span>Обновлено</span>
           </div>
-          {(hasContext ? matching : card.offers).map((o) => (
-            <OfferRow key={o.id} offer={o} conditions={card.conditions} />
+          {table.offers.map((o, i) => (
+            <Fragment key={o.id}>
+              {i === firstOther && i > 0 && <div className="border-b border-line-soft bg-page px-5 py-2 text-xs text-muted">Другие предложения поставщика</div>}
+              <OfferRow offer={o} conditions={card.conditions} context={context} />
+            </Fragment>
           ))}
-          {hasContext && others.length > 0 && (
-            <>
-              <div className="border-b border-line-soft bg-page px-5 py-2 text-xs text-muted">Другие предложения поставщика</div>
-              {others.map((o) => (
-                <OfferRow key={o.id} offer={o} conditions={card.conditions} />
-              ))}
-            </>
+          {!table.offers.length && (
+            <div className="px-5 py-4">
+              <NoData>На этой странице предложений нет.</NoData>
+            </div>
           )}
         </div>
       </Card>
-    </section>
-  );
-}
-
-/** Rosstat reference prices for the categories of the offers (todo-FS-11, FS-20): consumer
- * prices are the upper bound, producer prices the lower one; wholesale is usually in between. */
-function Market({ card }: { card: SupplierCard }) {
-  if (!card.market.length) return null;
-  const month = (d: Date) => d.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
-  const figure = (f: SupplierCard["market"][number]["consumer"][number]) =>
-    f.pricePerKg !== null ? `${formatNumber(f.pricePerKg)} ₽/кг` : `${formatNumber(f.price)} ₽${f.unit ? ` за ${f.unit}` : ""}`;
-  return (
-    <section>
-      <SectionTitle title="Ориентир рынка" note="Росстат: средние цены производителей и в магазинах; оптовая цена обычно между ними" />
-      <Card className="flex flex-col divide-y divide-line-soft">
-        {card.market.map((m) => (
-          <div key={m.categoryName} className="grid gap-3 px-5 py-4 md:grid-cols-[200px_minmax(0,1fr)_minmax(0,1fr)]">
-            <div className="text-[13px] font-medium">{m.categoryName}</div>
-            {[
-              { title: "Производители", items: m.producer },
-              { title: "Магазины", items: m.consumer },
-            ].map((side) => (
-              <div key={side.title} className="text-[13px]">
-                <div className="mb-1 text-[11px] tracking-[.06em] text-muted uppercase">{side.title}</div>
-                {side.items.length ? (
-                  <ul className="flex flex-col gap-1">
-                    {side.items.map((f) => (
-                      <li key={`${f.productName}-${f.territoryName}`}>
-                        <span className="text-ink-2">{f.productName}</span> — <span className="tnum">{figure(f)}</span>
-                        <span className="text-[11px] text-faint"> · {f.territoryName}, {month(f.period)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <NoData>нет данных</NoData>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </Card>
+      {pageCount > 1 && (
+        <nav aria-label="Страницы предложений" className="mt-4 flex items-center gap-3 text-[13px]">
+          {state.page > 1 && (
+            <Link className="rounded-xl border border-line-2 bg-white px-4 py-2 font-semibold no-underline" href={href({ page: state.page - 1 })}>
+              ← Назад
+            </Link>
+          )}
+          <span className="tnum text-muted">
+            {Math.min(state.page, pageCount)} / {pageCount}
+          </span>
+          {state.page < pageCount && (
+            <Link className="rounded-xl border border-line-2 bg-white px-4 py-2 font-semibold no-underline" href={href({ page: state.page + 1 })}>
+              Дальше →
+            </Link>
+          )}
+          <NoData>по {OFFER_PAGE_SIZE} на странице</NoData>
+        </nav>
+      )}
     </section>
   );
 }
 
 /** One offer as an accordion row: the summary is the table row, the body has the card details. */
-function OfferRow({ offer: o, conditions }: { offer: SupplierOffer; conditions: MarketplaceConditions[] }) {
+function OfferRow({ offer: o, conditions, context }: { offer: SupplierOffer; conditions: MarketplaceConditions[]; context: URLSearchParams }) {
+  const productHref = `/products/${o.productId}${context.size ? `?${context}` : ""}`;
+  const where = o.regions.length > 1 ? `${o.regions.length} ${plural(o.regions.length, ["регион", "региона", "регионов"])}` : (o.city ?? o.regionLabel);
   const own = o.marketplaceSupplierId ? conditions.find((c) => c.id === o.marketplaceSupplierId) : undefined;
   return (
     <details className={`group border-b border-line-soft last:border-b-0 ${o.stale ? "opacity-60 open:opacity-100" : ""}`}>
@@ -226,7 +271,11 @@ function OfferRow({ offer: o, conditions }: { offer: SupplierOffer; conditions: 
             <span className="font-medium">{o.title}</span>
           </div>
           <div className="tnum mt-0.5 pl-5 text-[11px] text-faint">
-            {[sourceLabel(o.source), o.ourCategory ?? o.category, o.city ?? o.regionLabel].filter(Boolean).join(" · ")}
+            {[sourceLabel(o.source), o.ourCategory ?? o.category, where].filter(Boolean).join(" · ")}
+            {" · "}
+            <Link href={productHref} className="text-ink-3">
+              {o.otherSuppliers > 0 ? `ещё у ${o.otherSuppliers} ${plural(o.otherSuppliers, ["поставщика", "поставщиков", "поставщиков"])} →` : "карточка товара →"}
+            </Link>
           </div>
         </div>
         <span className={`tnum ${o.priceFrom !== null ? "text-sm" : "text-[13px] text-faint"}`}>
@@ -246,7 +295,7 @@ function OfferDetails({ offer: o, conditions: c }: { offer: SupplierOffer; condi
     ["Категория на площадке", o.categoryPath ?? o.category],
     ["Цена как на карточке", o.priceText],
     ["Мин. партия", o.minBatch],
-    ["Регион", [o.regionLabel, o.city].filter(Boolean).join(", ") || null],
+    ["Регион", o.regions.length > 1 ? o.regions.join(", ") : [o.regionLabel, o.city].filter(Boolean).join(", ") || null],
     ["Поставщик на площадке", [o.supplierName, o.supplierLegalName].filter(Boolean).join(" · ") || null],
     ["ИНН на площадке", o.supplierInn],
     ["Изменено на площадке", o.editedAt ? formatDate(o.editedAt) : null],

@@ -2,6 +2,7 @@
 // unknown or malformed ones are dropped, never passed on to SQL.
 import { z } from "zod";
 import { CATEGORY_SLUG } from "./categories";
+import type { ProductSort } from "./product-results";
 import { isRegionCode } from "./regions";
 import { parseSupplierKey } from "./supplier-key";
 
@@ -27,6 +28,8 @@ export type SearchQuery = {
   view: "list" | "map";
   /** Map point (places.id) whose suppliers are listed beside the map. */
   point: number | null;
+  /** Order of the product list (todo-FS-22, P5); the supplier search ranks by score. */
+  sort: ProductSort;
 };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -64,6 +67,7 @@ const schema = z.object({
   sel: z.preprocess((v) => (typeof v === "string" && parseSupplierKey(v) ? v : null), z.string().nullable()),
   view: z.enum(["list", "map"]).catch("list"),
   pt: z.coerce.number().int().positive().max(2_147_483_647).nullable().catch(null),
+  sort: z.enum(["suppliers", "price", "name"]).catch("suppliers"),
 });
 
 export function parseSearchParams(raw: RawParams): SearchQuery {
@@ -83,16 +87,25 @@ export function parseSearchParams(raw: RawParams): SearchQuery {
     selected: p.sel,
     view: p.view,
     point: p.pt,
+    sort: p.sort,
   };
 }
 
 
-/** URL query string for a search, with optional overrides; defaults are left out. */
-export function searchHref(query: SearchQuery, overrides: Partial<SearchQuery> = {}): string {
+/**
+ * URL of a search, with optional overrides; defaults are left out. `path` is the page: "/"
+ * (suppliers), "/products" or a category page, which carries its category in the path (then
+ * `fixedCategory` drops `cat` from the query string).
+ */
+export function searchHref(
+  query: SearchQuery,
+  overrides: Partial<SearchQuery> = {},
+  { path = "/", fixedCategory = false }: { path?: string; fixedCategory?: boolean } = {},
+): string {
   const s = { ...query, ...overrides };
   const params = new URLSearchParams();
   if (s.q) params.set("q", s.q);
-  if (s.category) params.set("cat", s.category);
+  if (s.category && !fixedCategory) params.set("cat", s.category);
   if (s.regions.length) params.set("region", s.regions.join(","));
   if (s.supplierType) params.set("type", s.supplierType);
   if (s.entity) params.set("entity", s.entity);
@@ -104,8 +117,9 @@ export function searchHref(query: SearchQuery, overrides: Partial<SearchQuery> =
   if (s.selected) params.set("sel", s.selected);
   if (s.view === "map") params.set("view", "map");
   if (s.point) params.set("pt", String(s.point));
+  if (s.sort !== "suppliers") params.set("sort", s.sort);
   const text = params.toString();
-  return text ? `/?${text}` : "/";
+  return text ? `${path}?${text}` : path;
 }
 
 /** The search context (product and region) carried to the card and compare pages. */

@@ -14,7 +14,8 @@ export type SupplierKey =
 
 const MAX_ID = 2_147_483_647; // Postgres integer
 
-function parseId(text: string): number | null {
+/** A positive Postgres integer id from a URL segment, or null. */
+export function parseId(text: string): number | null {
   if (!/^[1-9]\d{0,9}$/.test(text)) return null;
   const n = Number(text);
   return n <= MAX_ID ? n : null;

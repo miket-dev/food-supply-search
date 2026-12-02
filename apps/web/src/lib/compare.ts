@@ -193,8 +193,8 @@ export function buildCompareRows(cards: readonly SupplierCard[], regions: readon
     id: "offers",
     label: "Предложений",
     cells: cards.map((c) => {
-      const matching = c.offers.filter((o) => o.matches).length;
-      return cell(matching ? `${matching} из ${c.offers.length}` : String(c.offers.length), matching ? "по запросу из всех" : "всего");
+      const matching = c.matchingCount;
+      return cell(matching ? `${matching} из ${c.offerCount}` : String(c.offerCount), matching ? "по запросу из всех" : "всего");
     }),
   });
 

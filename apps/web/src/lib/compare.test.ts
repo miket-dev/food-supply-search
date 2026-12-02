@@ -36,6 +36,9 @@ function offer(over: Partial<SupplierOffer>): SupplierOffer {
     supplierOgrn: null,
     supplierUrl: null,
     marketplaceSupplierId: null,
+    productId: 1,
+    regions: [],
+    otherSuppliers: 0,
     ...over,
   };
 }
@@ -64,7 +67,8 @@ function conditions(over: Partial<MarketplaceConditions>): MarketplaceConditions
 }
 
 function card(key: string, over: Partial<SupplierCard>): SupplierCard {
-  return { key, name: key, inRegistry: false, company: null, inn: null, ogrn: null, legalName: null, offers: [], contacts: [], signals: [], conditions: [], market: [], ...over };
+  const merged = { key, name: key, inRegistry: false, company: null, inn: null, ogrn: null, legalName: null, offers: [], contacts: [], signals: [], conditions: [], market: [], ...over };
+  return { ...merged, offerCount: over.offerCount ?? merged.offers.length, matchingCount: over.matchingCount ?? merged.offers.filter((o) => o.matches).length };
 }
 
 const row = (cards: SupplierCard[], id: string, regions: string[] = []) => buildCompareRows(cards, regions).find((r) => r.id === id)!;

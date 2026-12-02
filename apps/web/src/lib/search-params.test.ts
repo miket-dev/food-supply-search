@@ -17,6 +17,7 @@ describe("parseSearchParams", () => {
       selected: null,
       view: "list",
       point: null,
+      sort: "suppliers",
     });
   });
 
@@ -57,6 +58,14 @@ describe("parseSearchParams", () => {
     const back = parseSearchParams(Object.fromEntries(new URLSearchParams(href.slice(2))));
     expect(back).toEqual(query);
     expect(searchHref(parseSearchParams({}))).toBe("/");
+  });
+
+  it("builds product and category page URLs (todo-FS-22)", () => {
+    const query = parseSearchParams({ q: "сыр", cat: "dairy", sort: "price" });
+    expect(searchHref(query, {}, { path: "/products" })).toBe("/products?q=%D1%81%D1%8B%D1%80&cat=dairy&sort=price");
+    expect(searchHref(query, { q: "" }, { path: "/categories/dairy", fixedCategory: true })).toBe("/categories/dairy?sort=price");
+    expect(parseSearchParams({ sort: "bogus" }).sort).toBe("suppliers");
+    expect(parseSearchParams({ sort: "name" }).sort).toBe("name");
   });
 
   it("carries only the product and region context", () => {

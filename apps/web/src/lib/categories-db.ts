@@ -23,6 +23,32 @@ export const loadCategoryTree = cache(async (): Promise<CategoryGroup[]> => {
   }));
 });
 
+/** slug → id of every category. */
+export const loadCategoryIds = cache(async (): Promise<Map<string, number>> => new Map((await rows()).map((r) => [r.slug, r.id])));
+
+export type CategoryNode = {
+  id: number;
+  slug: string;
+  name: string;
+  parent: { slug: string; name: string } | null;
+  children: { id: number; slug: string; name: string }[];
+};
+
+/** A category with its group (for a subgroup) or its subgroups (for a group); null when unknown. */
+export const loadCategory = cache(async (slug: string): Promise<CategoryNode | null> => {
+  const all = await rows();
+  const c = all.find((r) => r.slug === slug);
+  if (!c) return null;
+  const parent = c.parent_id !== null ? all.find((r) => r.id === c.parent_id) : undefined;
+  return {
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    parent: parent ? { slug: parent.slug, name: parent.name } : null,
+    children: all.filter((r) => r.parent_id === c.id).map((r) => ({ id: r.id, slug: r.slug, name: r.name })),
+  };
+});
+
 /** Ids an offer's category_id may have for a chosen slug: the category and, for a group, its
  * subgroups. null when no category is chosen or the slug is unknown (the filter is then off). */
 export const categoryIds = cache(async (slug: string | null): Promise<number[] | null> => {

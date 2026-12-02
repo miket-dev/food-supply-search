@@ -46,7 +46,19 @@ export type SupplierOffer = {
   supplierUrl: string | null;
   /** marketplace_suppliers row (napolke): the supplier's conditions in this offer's region. */
   marketplaceSupplierId: number | null;
+  /** Product card id (todo-FS-22): the smallest offer id of the same marketplace page. */
+  productId: number;
+  /** Regions the supplier sells this product in: one row per product, not per region (P7). */
+  regions: string[];
+  /** Other suppliers of the same product on the marketplace (napolke). */
+  otherSuppliers: number;
 };
+
+/** The supplier's offers, one per product, with how many there are in all. */
+export type OfferPage = { offers: SupplierOffer[]; total: number; matching: number };
+
+/** A category of the supplier's offers with the number of its products (P7 filter). */
+export type OfferCategory = { id: number; name: string; products: number };
 
 export type SupplierContact = {
   kind: string;
@@ -113,7 +125,11 @@ export type SupplierCard = {
   inn: string | null;
   ogrn: string | null;
   legalName: string | null;
+  /** Up to OFFER_LIMIT offers, matching ones first: for the header price, preview and compare. */
   offers: SupplierOffer[];
+  /** All products of the supplier and those matching the search (not capped). */
+  offerCount: number;
+  matchingCount: number;
   contacts: SupplierContact[];
   signals: ActivitySignal[];
   conditions: MarketplaceConditions[];
@@ -154,6 +170,11 @@ type OfferRow = {
   ms_legal_name: string | null;
   ms_inn: string | null;
   ms_ogrn: string | null;
+  product_id: number;
+  regions: string[] | null;
+  other_suppliers: number;
+  total: number;
+  matching: number;
 };
 
 /** Longest offer description shown on the card. */
@@ -173,24 +194,63 @@ function keyPrefilter(key: SupplierKey): Prisma.Sql {
   }
 }
 
-async function loadOffers(key: SupplierKey, context: { q: string; category: string | null }, now: Date): Promise<SupplierOffer[]> {
+/** Offers loaded with the card (header price, preview, compare); the card's table pages through all. */
+const OFFER_LIMIT = 500;
+export const OFFER_PAGE_SIZE = 50;
+
+/**
+ * The supplier's offers, one row per product (P7: a napolke product sold in several regions is one
+ * row, its cheapest region's offer, with the regions listed), matching the search first.
+ */
+export async function loadOfferPage(
+  key: SupplierKey,
+  context: { q: string; category: string | null },
+  opts: { limit: number; offset: number; categoryId?: number | null },
+  now: Date = new Date(),
+): Promise<OfferPage> {
   const match = productMatchFilters(context.q, await categoryIds(context.category));
   const matches = match.length ? Prisma.join(match, " AND ") : Prisma.sql`false`;
+  const inCategory = opts.categoryId ? Prisma.sql`AND o.category_id = ${opts.categoryId}` : Prisma.empty;
   const rows = await db().$queryRaw<OfferRow[]>(Prisma.sql`
-    SELECT o.id, o.source, o.source_url, o.title, o.category, o.category_path, o.category_id,
+    WITH own AS (
+      SELECT o.id, o.source, o.source_url, o.title, o.category, o.category_path, o.category_id,
+             left(o.description, ${DESCRIPTION_LIMIT + 1}) AS description, o.price_from, o.price_text,
+             o.price_unit, o.currency, o.min_batch, o.min_order, o.delivery, ${OFFER_REGION_LABEL} AS region_label,
+             o.city, o.edited_at, o.fetched_at, o.last_seen_at,
+             (${matches}) IS TRUE AS matches,
+             o.supplier_name, o.supplier_legal_name, o.supplier_inn, o.supplier_ogrn, o.supplier_url,
+             o.marketplace_supplier_id, ms.display_name AS ms_display_name, ms.legal_name AS ms_legal_name, ms.inn AS ms_inn, ms.ogrn AS ms_ogrn
+      FROM ${OFFERS_WITH_KEYS}
+      WHERE (${keyPrefilter(key)}) AND ${OFFER_SUPPLIER_KEY} = ${formatSupplierKey(key)} ${inCategory}
+    ),
+    products AS (
+      SELECT DISTINCT ON (source_url) *,
+             array_agg(region_label) FILTER (WHERE region_label IS NOT NULL) OVER (PARTITION BY source_url) AS regions,
+             bool_or(matches) OVER (PARTITION BY source_url) AS any_match
+      FROM own
+      ORDER BY source_url, price_from NULLS LAST, id
+    ),
+    page AS (
+      SELECT *, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE any_match) OVER ())::int AS matching
+      FROM products
+      ORDER BY any_match DESC, (price_from IS NULL), last_seen_at DESC, id
+      LIMIT ${opts.limit} OFFSET ${opts.offset}
+    )
+    SELECT p.id, p.source, p.source_url, p.title, p.category, p.category_path, p.category_id, p.description,
+           p.price_from::float8 AS price_from, p.price_text, p.price_unit, p.currency, p.min_batch, p.min_order, p.delivery,
+           p.region_label, p.city, p.edited_at, p.fetched_at, p.last_seen_at, p.any_match AS matches,
+           p.supplier_name, p.supplier_legal_name, p.supplier_inn, p.supplier_ogrn, p.supplier_url,
+           p.marketplace_supplier_id, p.ms_display_name, p.ms_legal_name, p.ms_inn, p.ms_ogrn, p.regions, p.total, p.matching,
            (SELECT COALESCE(g.name || ' · ' || c.name, c.name) FROM categories c
-              LEFT JOIN categories g ON g.id = c.parent_id WHERE c.id = o.category_id) AS our_category,
-           left(o.description, ${DESCRIPTION_LIMIT + 1}) AS description, o.price_from::float8 AS price_from, o.price_text,
-           o.price_unit, o.currency, o.min_batch, o.min_order, o.delivery, ${OFFER_REGION_LABEL} AS region_label,
-           o.city, o.edited_at, o.fetched_at, o.last_seen_at,
-           (${matches}) IS TRUE AS matches,
-           o.supplier_name, o.supplier_legal_name, o.supplier_inn, o.supplier_ogrn, o.supplier_url,
-           o.marketplace_supplier_id, ms.display_name AS ms_display_name, ms.legal_name AS ms_legal_name, ms.inn AS ms_inn, ms.ogrn AS ms_ogrn
-    FROM ${OFFERS_WITH_KEYS}
-    WHERE (${keyPrefilter(key)}) AND ${OFFER_SUPPLIER_KEY} = ${formatSupplierKey(key)}
-    ORDER BY matches DESC, (o.price_from IS NULL), o.last_seen_at DESC, o.id
-    LIMIT 500`);
-  return rows.map((r) => {
+              LEFT JOIN categories g ON g.id = c.parent_id WHERE c.id = p.category_id) AS our_category,
+           (SELECT min(x.id) FROM offers x WHERE x.source_url = p.source_url) AS product_id,
+           CASE WHEN p.marketplace_supplier_id IS NULL THEN 0 ELSE
+             (SELECT count(DISTINCT ms2.external_id)::int - 1 FROM offers o2
+                JOIN marketplace_suppliers ms2 ON ms2.id = o2.marketplace_supplier_id
+              WHERE o2.source_url = p.source_url) END AS other_suppliers
+    FROM page p
+    ORDER BY p.any_match DESC, (p.price_from IS NULL), p.last_seen_at DESC, p.id`);
+  const offers = rows.map((r): SupplierOffer => {
     const offer = { lastSeenAt: new Date(r.last_seen_at), editedAt: r.edited_at ? new Date(r.edited_at) : null };
     return {
       id: r.id,
@@ -223,8 +283,40 @@ async function loadOffers(key: SupplierKey, context: { q: string; category: stri
       supplierOgrn: r.supplier_ogrn ?? r.ms_ogrn,
       supplierUrl: r.supplier_url,
       marketplaceSupplierId: r.marketplace_supplier_id,
+      productId: r.product_id,
+      regions: [...new Set(r.regions ?? [])].sort((a, b) => a.localeCompare(b, "ru")),
+      otherSuppliers: Math.max(0, r.other_suppliers),
     };
   });
+  // Past the last page there are no rows to carry the totals.
+  return { offers, total: rows[0]?.total ?? 0, matching: rows[0]?.matching ?? 0 };
+}
+
+/** Categories of the supplier's products with counts, most products first (P7). */
+export async function loadOfferCategories(rawKey: string): Promise<OfferCategory[]> {
+  const key = parseSupplierKey(rawKey);
+  if (!key) return [];
+  return db().$queryRaw<OfferCategory[]>(Prisma.sql`
+    SELECT c.id, COALESCE(g.name || ' · ' || c.name, c.name) AS name, count(DISTINCT o.source_url)::int AS products
+    FROM ${OFFERS_WITH_KEYS}
+    JOIN categories c ON c.id = o.category_id
+    LEFT JOIN categories g ON g.id = c.parent_id
+    WHERE (${keyPrefilter(key)}) AND ${OFFER_SUPPLIER_KEY} = ${formatSupplierKey(key)}
+    GROUP BY c.id, g.name, c.name
+    ORDER BY products DESC, name`);
+}
+
+/** One page of the card's offer table (P7); null for an invalid key. */
+export async function loadSupplierOffers(
+  rawKey: string,
+  context: { q: string; category: string | null },
+  page: number,
+  categoryId: number | null,
+  now: Date = new Date(),
+): Promise<OfferPage | null> {
+  const key = parseSupplierKey(rawKey);
+  if (!key) return null;
+  return loadOfferPage(key, context, { limit: OFFER_PAGE_SIZE, offset: (page - 1) * OFFER_PAGE_SIZE, categoryId }, now);
 }
 
 type ConditionsRow = {
@@ -321,8 +413,8 @@ async function loadSupplierCard(
   if (key.kind === "company") {
     const c = await client.company.findUnique({ where: { id: key.id } });
     if (!c) return null;
-    const [offers, contacts, signals, conditions] = await Promise.all([
-      loadOffers(key, context, now),
+    const [offerPage, contacts, signals, conditions] = await Promise.all([
+      loadOfferPage(key, context, { limit: OFFER_LIMIT, offset: 0 }, now),
       client.supplierContact.findMany({
         where: { OR: [{ companyId: c.id }, { supplierInn: c.inn }] },
         select: CONTACT_SELECT,
@@ -363,7 +455,9 @@ async function loadSupplierCard(
       inn: c.inn,
       ogrn: c.ogrn,
       legalName: c.nameFull,
-      offers,
+      offers: offerPage.offers,
+      offerCount: offerPage.total,
+      matchingCount: offerPage.matching,
       contacts: dedupeContacts(contacts),
       signals,
       conditions: conditions.map(toConditions),
@@ -378,7 +472,8 @@ async function loadSupplierCard(
       Prisma.sql`company_id IS NULL AND inn IS NULL AND (source, external_id) = (SELECT source, external_id FROM marketplace_suppliers WHERE id = ${key.id})`,
     );
   }
-  const offers = await loadOffers(key, context, now);
+  const offerPage = await loadOfferPage(key, context, { limit: OFFER_LIMIT, offset: 0 }, now);
+  const offers = offerPage.offers;
   if (!offers.length && !conditionRows.length) return null;
 
   const first = offers[0];
@@ -405,6 +500,8 @@ async function loadSupplierCard(
     ogrn: offers.find((o) => o.supplierOgrn)?.supplierOgrn ?? null,
     legalName: offers.find((o) => o.supplierLegalName)?.supplierLegalName ?? null,
     offers,
+    offerCount: offerPage.total,
+    matchingCount: offerPage.matching,
     contacts: dedupeContacts(contacts),
     signals: [],
     conditions: conditionRows.map(toConditions),
