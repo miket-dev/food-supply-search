@@ -35,8 +35,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 (10.1–10.8, 11; `companies.supplier_type`) и пишет в `companies` (+ `company_okveds`,
 `company_products`) одной транзакцией; каждый запуск фиксируется в `import_runs`.
 **FS-2:** `scripts/download-revexp.sh` → `python -m scraper.revexp import` по доходам из
-бухотчётности проставляет юрлицам `companies.is_active` (суммы не хранятся). Следующие задачи
-(FS-3…FS-5, FS-8) дополняют записи `companies`, FS-6 показывает их в интерфейсе.
+бухотчётности проставляет юрлицам `companies.is_active` (суммы не хранятся).
+**FS-13:** `python -m scraper.productcenter crawl` вежливо обходит каталог productcenter.ru
+(сжатый HTML в `data/raw/productcenter/`, очередь — `crawl_pages`), `parse` разбирает карточки в
+`offers` (цена «от», мин. партия, ИНН поставщика → `companies`) и `supplier_contacts`. Следующие
+задачи (FS-14, FS-15 — другие площадки; FS-7, FS-8) дополняют данные, FS-6 показывает их в
+интерфейсе.
 
 **Прототип работает локально:** скачивание датасетов, импорт и база (PostgreSQL в Docker)
 запускаются вручную на машине пользователя. Cron, VPS и деплой базы прорабатываются отдельно для

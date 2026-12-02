@@ -24,3 +24,6 @@ Thumbs.db
 
 # Local notes for discussion with the PO (not shared via git)
 PO-DISCUSS.md
+
+# design exports and other archives
+*.zip

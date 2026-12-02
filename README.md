@@ -93,3 +93,22 @@ uv run python -m scraper.revexp import --archive ../../data/raw/revexp/data-2026
 (`companies.is_active`: доходы за прошлый год больше нуля). У ИП и КФХ признак пустой — открытых
 данных о их доходах нет. Подробнее —
 [`skills/coding.md`](skills/coding.md).
+
+## Цены поставщиков: productcenter.ru
+
+Третий шаг — предложения с ценами из каталога productcenter.ru (раздел «Продукты питания»).
+Сайт обходится вежливо (один поток, пауза между запросами, robots.txt); при признаках
+блокировки обход останавливается. Полный обход ~14 тыс. карточек занимает несколько часов, его
+можно прерывать: повторный запуск продолжит с места остановки.
+
+```bash
+cd apps/scraper
+uv run python -m scraper.productcenter crawl --limit 200   # часть карточек; без --limit — все
+uv run python -m scraper.productcenter parse               # сохранённые страницы → offers
+uv run python -m scraper.productcenter status              # сводка
+```
+
+Скачанные страницы лежат сжатыми в `data/raw/productcenter/` (вне git), поэтому `parse` можно
+перезапускать без обращения к сайту. Предложения пишутся в `offers` (с ссылкой на карточку и
+датой получения), публичные контакты — в `supplier_contacts`; поставщик сверяется с
+`companies` по ИНН.

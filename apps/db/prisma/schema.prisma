@@ -43,6 +43,37 @@ enum OkvedKind {
   @@map("okved_kind")
 }
 
+/// Kind of a page in the crawl queue of a marketplace (FS-13): catalog listing or product card.
+enum CrawlKind {
+  catalog
+  card
+
+  @@map("crawl_kind")
+}
+
+/// pending: not fetched yet; done: fetched and saved; failed: error or gone (see http_status);
+/// skipped: refused by robots.txt.
+enum CrawlStatus {
+  pending
+  done
+  failed
+  skipped
+
+  @@map("crawl_status")
+}
+
+enum ContactKind {
+  phone
+  email
+  website
+  address
+  messenger
+  person
+  other
+
+  @@map("contact_kind")
+}
+
 enum ImportStatus {
   running
   success
@@ -74,6 +105,8 @@ model ImportRun {
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   companies Company[]
+  offers    Offer[]
+  contacts  SupplierContact[]
 
   @@map("import_runs")
 }
@@ -118,6 +151,8 @@ model Company {
   okveds          CompanyOkved[]
   products        CompanyProduct[]
   activitySignals CompanyActivitySignal[]
+  offers          Offer[]
+  contacts        SupplierContact[]
 
   @@index([regionCode])
   @@index([okvedMain])
@@ -177,4 +212,117 @@ model CompanyActivitySignal {
   @@index([companyId])
   @@index([source])
   @@map("company_activity_signals")
+}
+
+/// Crawl queue of a marketplace (FS-13): every catalog page and product card URL with its fetch
+/// state, so an interrupted crawl continues where it stopped. Raw pages are saved gzip-compressed
+/// under data/raw/<source>/ (raw_path), so parsing can be rerun without fetching again.
+model CrawlPage {
+  id         Int         @id @default(autoincrement())
+  /// Source key, e.g. "productcenter"
+  source     String
+  url        String      @unique
+  kind       CrawlKind
+  status     CrawlStatus @default(pending)
+  attempts   Int         @default(0)
+  httpStatus Int?        @map("http_status")
+  rawPath    String?     @map("raw_path")
+  fetchedAt  DateTime?   @map("fetched_at") @db.Timestamptz
+  /// Last time the page was listed in the marketplace catalog (cards) or fetched (catalog pages)
+  lastSeenAt DateTime?   @map("last_seen_at") @db.Timestamptz
+  error      String?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([source, kind, status])
+  @@map("crawl_pages")
+}
+
+/// A product offer from a marketplace card (FS-13, todo D1/D2), one row per card URL. Every value
+/// keeps its provenance: source, source_url, fetched_at, raw_path, import_run_id. Offers that
+/// disappear from the catalog are kept; last_seen_at tells how fresh they are (D6).
+model Offer {
+  id                Int       @id @default(autoincrement())
+  source            String
+  sourceUrl         String    @unique @map("source_url")
+  /// Card id on the marketplace
+  externalId        String?   @map("external_id")
+  title             String
+  /// Marketplace category one level below its food section, e.g. "Молочные продукты"
+  category          String?
+  /// Full marketplace category path, e.g. "Продукты питания / Молочные продукты / Сыры"
+  categoryPath      String?   @map("category_path")
+  /// Lowest price ("Цена от"), null when the card says "договорная" or has none
+  priceFrom         Decimal?  @map("price_from") @db.Decimal(14, 2)
+  /// Price as shown on the card, e.g. "Цена от 7,50 ₽"
+  priceText         String?   @map("price_text")
+  currency          String?   @db.VarChar(3)
+  /// Unit the price is for, when the card states one (e.g. "кг")
+  priceUnit         String?   @map("price_unit")
+  /// Minimum batch as shown, e.g. "от 1 шт", "20 т"
+  minBatch          String?   @map("min_batch")
+  /// Sentences about the minimum order and delivery taken from the description
+  minOrder          String?   @map("min_order")
+  delivery          String?
+  description       String?
+  region            String?
+  city              String?
+  /// Supplier name as shown by the marketplace
+  supplierName      String?   @map("supplier_name")
+  /// Legal name, ИНН and ОГРН from the card's company details
+  supplierLegalName String?   @map("supplier_legal_name")
+  supplierInn       String?   @map("supplier_inn") @db.VarChar(12)
+  supplierOgrn      String?   @map("supplier_ogrn") @db.VarChar(15)
+  /// Supplier page on the marketplace
+  supplierUrl       String?   @map("supplier_url")
+  /// Company from the registry with the same ИНН; null when the supplier is not in companies (D3)
+  companyId         Int?      @map("company_id")
+  /// "Последнее редактирование" date the marketplace shows for the card
+  editedAt          DateTime? @map("edited_at") @db.Date
+  fetchedAt         DateTime  @map("fetched_at") @db.Timestamptz
+  rawPath           String    @map("raw_path")
+  importRunId       Int       @map("import_run_id")
+  firstSeenAt       DateTime  @map("first_seen_at") @db.Timestamptz
+  lastSeenAt        DateTime  @map("last_seen_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  importRun ImportRun @relation(fields: [importRunId], references: [id])
+
+  @@index([source])
+  @@index([supplierInn])
+  @@index([companyId])
+  @@index([category])
+  @@map("offers")
+}
+
+/// Public contacts of a supplier published on a marketplace (FS-13, todo D8), including contact
+/// persons. Each source replaces the contacts of the suppliers it saw on every import.
+model SupplierContact {
+  id          Int         @id @default(autoincrement())
+  /// Supplier key within the source: ИНН when known, otherwise the supplier page URL
+  supplierKey String      @map("supplier_key")
+  supplierInn String?     @map("supplier_inn") @db.VarChar(12)
+  companyId   Int?        @map("company_id")
+  kind        ContactKind
+  /// Label as shown by the source, e.g. "WhatsApp", "Юридический адрес"
+  label       String?
+  value       String
+  /// The contact belongs to a specific person (personal data, see PO-DISCUSS.md #2)
+  isPerson    Boolean     @default(false) @map("is_person")
+  source      String
+  /// Page the contact was taken from
+  sourceUrl   String      @map("source_url")
+  fetchedAt   DateTime    @map("fetched_at") @db.Timestamptz
+  importRunId Int         @map("import_run_id")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  importRun ImportRun @relation(fields: [importRunId], references: [id])
+
+  @@unique([source, supplierKey, kind, value])
+  @@index([supplierInn])
+  @@index([companyId])
+  @@map("supplier_contacts")
 }

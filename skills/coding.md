@@ -30,6 +30,11 @@ uv run python -m scraper.rmsp import --archive ../../data/raw/rmsp/<архив>.
 #   --dry-run (только посчитать), --exclude-ip (без ИП и КФХ), --workers N (по умолчанию CPU-1)
 uv run python -m scraper.revexp import --archive ../../data/raw/revexp/<архив>.zip
 #   признак активности юрлиц (после rmsp); --dry-run, --workers N
+uv run python -m scraper.productcenter crawl    # обход productcenter.ru (часы; можно прерывать)
+#   --section <slug> (по умолчанию catalog-produkty-pitaniia-45), --limit N, --skip-catalog,
+#   --max-age-days 30, --delay 1.0, --user-agent "…"; код выхода 3 — сайт нас ограничил
+uv run python -m scraper.productcenter parse    # разобрать сохранённые карточки → offers
+uv run python -m scraper.productcenter status   # очередь обхода и сводка по предложениям
 
 # проверки перед передачей работы (из apps/scraper)
 uv run ruff check . && uv run ruff format --check . && uv run pytest
@@ -100,7 +105,9 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
   МСП, `revexp` — доходы и расходы организаций): `parse.py` (чистые функции, без БД), `load.py`
   (SQL), `importer.py` (связка), `__main__.py` (CLI). Общий код — `scraper/common/`: `archive.py`
   (имена архивов ФНС; формат даты у датасетов разный), `xmlzip.py` (потоковое чтение XML из ZIP,
-  пул процессов), `runs.py` (`import_runs`, отказ от архива старше загруженного). Новый
+  пул процессов), `runs.py` (`import_runs`, отказ от архива старше загруженного). Для площадок
+  (FS-13): `crawler.py` (вежливый HTTP-обходчик), `robots.py` (robots.txt с `*` и `$` —
+  `urllib.robotparser` их не понимает), `crawl_queue.py` (очередь `crawl_pages`). Новый
   импортёр строится из них, а не копирует код. Настройки — `scraper/config.py` (читает `.env`
   из корня).
 - **Фильтр реестра МСП** (`rmsp/parse.py`, одно место): оптовики `46.3*` → `supplier_type =
@@ -123,6 +130,26 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
   импорт применяется целиком или не применяется. Каждый запуск пишет строку в `import_runs`
   (источник, архив, дата данных, счётчики, статус), а строка компании ссылается на последний
   запуск, который её видел, — это и есть «источник» по ТЗ.
+- **Площадки (FS-13: productcenter; дальше napolke, meatinfo):** пакет источника — `parse.py`
+  (чистые функции над HTML), `crawl.py` (что обходить), `load.py` (разбор сохранённых страниц и
+  загрузка), `__main__.py` (`crawl` / `parse` / `status`). Обход и разбор разделены: `crawl`
+  только скачивает и кладёт сжатый HTML в `data/raw/<source>/`, `parse` можно перезапускать
+  сколько угодно без обращения к сайту. Каждая скачанная страница коммитится в `crawl_pages`
+  сразу — прерванный обход продолжается с места остановки; карточку моложе `--max-age-days`
+  заново не качаем, каталог качаем каждый запуск.
+- **Вежливость обхода** (`common/crawler.py`, todo-FS-13 D4): один поток, пауза между запросами
+  (сейчас пробно 1 с ± 0,3 с и User-Agent браузера; меньше 0,5 с CLI не позволяет), robots.txt
+  для `*` на каждый URL, только один https-хост, редиректы не следуем автоматически, лимит
+  размера ответа, повтор 429/5xx с backoff. При 401/403, странице капчи или антибота
+  (`BLOCK_MARKERS`) или повторных 429 обход **останавливается** (`BlockedError`, код выхода 3) —
+  обход защиты не делаем. Если сайт начал ограничивать — вернуться к паузе 4 с и
+  `BOT_USER_AGENT`.
+- **Предложения и контакты:** `offers` — строка на карточку (`source_url` уникален) с полями
+  происхождения (`source`, `source_url`, `fetched_at`, `raw_path`, `import_run_id`);
+  пропавшие из каталога не удаляются, свежесть — `last_seen_at`. `company_id` — по ИНН из
+  `companies`, иначе `NULL` (поставщика в `companies` не добавляем). `supplier_contacts` —
+  публичные контакты (`supplier_key` = ИНН или страница поставщика), источник заменяет контакты
+  поставщиков, которых видел. ИНН из карточки проверяется по контрольной сумме.
 - **XML из государственных источников:** парсить через `lxml` с выключенным разрешением сущностей
   и сетью (`resolve_entities=False, no_network=True`); большие файлы читать потоково через
   `iterparse`, очищая элементы по ходу.
