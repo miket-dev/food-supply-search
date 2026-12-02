@@ -42,13 +42,14 @@ export const OFFERS_WITH_KEYS = Prisma.sql`offers o
   LEFT JOIN (${OFFER_KEY_IDS}) ok ON ok.source = o.source AND ok.supplier_url = o.supplier_url`;
 
 /**
- * Product match of an offer `o`: category (exact marketplace category names) and text. Full-text
+ * Product match of an offer `o`: our category (todo-FS-20: the chosen category and its subgroups)
+ * and text. Full-text
  * match handles word forms ("сыры" → "сыр"); ILIKE catches brands and parts of words.
  * Returns the conditions to AND together; empty when neither is given.
  */
-export function productMatchFilters(q: string, offerCategories: readonly string[] | null): Prisma.Sql[] {
+export function productMatchFilters(q: string, categoryIds: readonly number[] | null): Prisma.Sql[] {
   const filters: Prisma.Sql[] = [];
-  if (offerCategories) filters.push(Prisma.sql`o.category = ANY(${[...offerCategories]}::text[])`);
+  if (categoryIds) filters.push(Prisma.sql`o.category_id = ANY(${[...categoryIds]}::int[])`);
   if (q) {
     const fullText = Prisma.sql`to_tsvector('russian', o.title || ' ' || COALESCE(o.category_path, '')) @@ plainto_tsquery('russian', ${q})`;
     filters.push(q.length >= 3 ? Prisma.sql`(${fullText} OR o.title ILIKE ${likePattern(q)})` : fullText);

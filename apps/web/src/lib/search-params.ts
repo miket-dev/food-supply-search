@@ -1,7 +1,7 @@
 // Search state lives in the URL (/?q=…&cat=…&region=77,50&…). Values from the URL are untrusted:
 // unknown or malformed ones are dropped, never passed on to SQL.
 import { z } from "zod";
-import { categoryById } from "./categories";
+import { CATEGORY_SLUG } from "./categories";
 import { isRegionCode } from "./regions";
 import { parseSupplierKey } from "./supplier-key";
 
@@ -45,7 +45,8 @@ const schema = z.object({
     (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_QUERY_LENGTH) : ""),
     z.string(),
   ),
-  cat: z.preprocess((v) => (typeof v === "string" && categoryById(v) ? v : null), z.string().nullable()),
+  // A slug only; unknown slugs are ignored by the search (categories live in the database).
+  cat: z.preprocess((v) => (typeof v === "string" && CATEGORY_SLUG.test(v) ? v : null), z.string().nullable()),
   region: z.preprocess(
     (v) =>
       typeof v === "string"

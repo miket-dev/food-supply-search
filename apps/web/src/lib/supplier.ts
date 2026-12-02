@@ -1,8 +1,9 @@
 import "server-only";
 import { Prisma } from "@fss/db";
-import { categoryById } from "./categories";
+import { categoryIds } from "./categories-db";
 import { db } from "./db";
 import { isStale } from "./freshness";
+import { loadMarketReferences, type MarketReference } from "./market-prices";
 import { OFFER_REGION_LABEL, OFFER_SUPPLIER_KEY, OFFERS_WITH_KEYS, productMatchFilters } from "./offer-sql";
 import { regionCodeFromName } from "./regions";
 import { formatSupplierKey, parseSupplierKey, type SupplierKey } from "./supplier-key";
@@ -17,6 +18,9 @@ export type SupplierOffer = {
   title: string;
   category: string | null;
   categoryPath: string | null;
+  /** Our category (todo-FS-20), "Группа · Подгруппа"; null when unmapped. */
+  ourCategory: string | null;
+  ourCategoryId: number | null;
   /** Card description (scraped text, shown as plain text), cut to DESCRIPTION_LIMIT characters. */
   description: string | null;
   priceFrom: number | null;
@@ -113,6 +117,8 @@ export type SupplierCard = {
   contacts: SupplierContact[];
   signals: ActivitySignal[];
   conditions: MarketplaceConditions[];
+  /** Rosstat reference prices for the categories of the offers (todo-FS-11, FS-20). */
+  market: MarketReference[];
 };
 
 type OfferRow = {
@@ -122,6 +128,8 @@ type OfferRow = {
   title: string;
   category: string | null;
   category_path: string | null;
+  our_category: string | null;
+  category_id: number | null;
   description: string | null;
   price_from: number | null;
   price_text: string | null;
@@ -166,10 +174,12 @@ function keyPrefilter(key: SupplierKey): Prisma.Sql {
 }
 
 async function loadOffers(key: SupplierKey, context: { q: string; category: string | null }, now: Date): Promise<SupplierOffer[]> {
-  const match = productMatchFilters(context.q, categoryById(context.category)?.offerCategories ?? null);
+  const match = productMatchFilters(context.q, await categoryIds(context.category));
   const matches = match.length ? Prisma.join(match, " AND ") : Prisma.sql`false`;
   const rows = await db().$queryRaw<OfferRow[]>(Prisma.sql`
-    SELECT o.id, o.source, o.source_url, o.title, o.category, o.category_path,
+    SELECT o.id, o.source, o.source_url, o.title, o.category, o.category_path, o.category_id,
+           (SELECT COALESCE(g.name || ' · ' || c.name, c.name) FROM categories c
+              LEFT JOIN categories g ON g.id = c.parent_id WHERE c.id = o.category_id) AS our_category,
            left(o.description, ${DESCRIPTION_LIMIT + 1}) AS description, o.price_from::float8 AS price_from, o.price_text,
            o.price_unit, o.currency, o.min_batch, o.min_order, o.delivery, ${OFFER_REGION_LABEL} AS region_label,
            o.city, o.edited_at, o.fetched_at, o.last_seen_at,
@@ -189,6 +199,8 @@ async function loadOffers(key: SupplierKey, context: { q: string; category: stri
       title: r.title,
       category: r.category,
       categoryPath: r.category_path,
+      ourCategory: r.our_category,
+      ourCategoryId: r.category_id,
       description: r.description && r.description.length > DESCRIPTION_LIMIT ? `${r.description.slice(0, DESCRIPTION_LIMIT)}…` : r.description,
       priceFrom: r.price_from,
       priceText: r.price_text,
@@ -285,6 +297,23 @@ export async function loadSupplier(
   context: { q: string; category: string | null } = { q: "", category: null },
   now: Date = new Date(),
 ): Promise<SupplierCard | null> {
+  const card = await loadSupplierCard(rawKey, context, now);
+  if (!card) return null;
+  // Categories of the offers that match the search first, then the rest, most frequent first.
+  const counts = new Map<number, number>();
+  for (const o of card.offers) {
+    if (o.ourCategoryId !== null) counts.set(o.ourCategoryId, (counts.get(o.ourCategoryId) ?? 0) + (o.matches ? 1000 : 1));
+  }
+  const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const region = card.company?.regionCode ?? card.offers.find((o) => o.regionCode)?.regionCode ?? null;
+  return { ...card, market: await loadMarketReferences(ordered, region) };
+}
+
+async function loadSupplierCard(
+  rawKey: string,
+  context: { q: string; category: string | null },
+  now: Date,
+): Promise<Omit<SupplierCard, "market"> | null> {
   const key = parseSupplierKey(rawKey);
   if (!key) return null;
   const client = db();

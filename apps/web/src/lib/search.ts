@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@fss/db";
-import { categoryById } from "./categories";
+import { categoryIds } from "./categories-db";
 import { db } from "./db";
 import { EDITED_MONTHS, NOT_SEEN_DAYS } from "./freshness";
 import { OFFER_REGION_LABEL, OFFER_SUPPLIER_KEY, OFFERS_WITH_KEYS, productMatchFilters } from "./offer-sql";
@@ -59,7 +59,7 @@ type HitRow = {
 
 /** All suppliers matching the search, unranked. The caller ranks, counts and pages them. */
 export async function searchSuppliers(query: SearchQuery, now: Date = new Date()): Promise<SupplierHit[]> {
-  const offerFilters = productMatchFilters(query.q, categoryById(query.category)?.offerCategories ?? null);
+  const offerFilters = productMatchFilters(query.q, await categoryIds(query.category));
 
   if (query.regions.length) {
     const labels = await labelsForRegions(query.regions);

@@ -12,6 +12,8 @@ function offer(over: Partial<SupplierOffer>): SupplierOffer {
     title: "Товар",
     category: null,
     categoryPath: null,
+    ourCategory: null,
+    ourCategoryId: null,
     description: null,
     priceFrom: null,
     priceText: null,
@@ -62,7 +64,7 @@ function conditions(over: Partial<MarketplaceConditions>): MarketplaceConditions
 }
 
 function card(key: string, over: Partial<SupplierCard>): SupplierCard {
-  return { key, name: key, inRegistry: false, company: null, inn: null, ogrn: null, legalName: null, offers: [], contacts: [], signals: [], conditions: [], ...over };
+  return { key, name: key, inRegistry: false, company: null, inn: null, ogrn: null, legalName: null, offers: [], contacts: [], signals: [], conditions: [], market: [], ...over };
 }
 
 const row = (cards: SupplierCard[], id: string, regions: string[] = []) => buildCompareRows(cards, regions).find((r) => r.id === id)!;

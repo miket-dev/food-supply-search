@@ -36,6 +36,11 @@ async function seed() {
     [7, "productcenter", "https://pc.test/7", "Торт медовый", "Кондитерские изделия", null, 300, null, "Иванов", "770100000002", "https://pc.test/s/iv", 2, null, "Московская область", "Москва", null, null, NOW, daysAgo(60)],
   ];
   for (const r of rows) await sql(offer, r);
+  // Our categories (todo-FS-20): a group with a subgroup, and another group.
+  await sql(`INSERT INTO categories (id, slug, name, parent_id, sort) VALUES
+             (10, 'dairy', 'Молочные продукты', NULL, 1), (11, 'dairy-milk', 'Молоко и сливки', 10, 1),
+             (20, 'confectionery', 'Кондитерские изделия', NULL, 2)`);
+  await sql(`UPDATE offers SET category_id = CASE WHEN category LIKE 'Молочные%' THEN 11 ELSE 20 END`);
   await sql(`INSERT INTO supplier_contacts (supplier_key, supplier_inn, company_id, kind, label, value, source, source_url, fetched_at, import_run_id)
              VALUES ('5036000001', '5036000001', 1, 'phone', 'Телефон', '+7 (495) 000-00-01', 'productcenter', 'https://pc.test/s/md', $1, 1),
                     ('7701234567', '7701234567', NULL, 'email', 'Электронная почта', 'opt@example.test', 'productcenter', 'https://pc.test/s/syr', $1, 1),
@@ -61,6 +66,28 @@ describe.skipIf(!dbAvailable)("search and supplier card on fss_test", () => {
   it("finds suppliers by category; only priced ones by default", async () => {
     expect(keys(await search({ cat: "dairy" }))).toEqual(["c1", "i7701234567", "m1"]);
     expect(keys(await search({ cat: "dairy", priced: "0" }))).toEqual(["c1", "i7701234567", "m1", "o4"]);
+  });
+
+  it("filters by a subgroup or another group; ignores unknown category slugs", async () => {
+    expect(keys(await search({ cat: "dairy-milk" }))).toEqual(["c1", "i7701234567", "m1"]);
+    expect(keys(await search({ cat: "confectionery" }))).toEqual(["c2"]);
+    expect(keys(await search({ cat: "no-such-category", priced: "0" }))).toEqual(keys(await search({ priced: "0" })));
+  });
+
+  it("shows Rosstat reference prices for the offers' categories, regional first", async () => {
+    await sql(`INSERT INTO market_prices (kind, product_code, product_name, unit, price, price_per_kg, territory_name,
+                 territory_level, region_code, period, source_url, file_name, import_run_id, category_id) VALUES
+               ('consumer', '1111', 'Молоко питьевое', 'л', 90, NULL, 'Российская Федерация', 'country', NULL, '2026-10-01', 'x', 'x', 1, 11),
+               ('consumer', '1111', 'Молоко питьевое', 'л', 95, NULL, 'Московская область', 'region', '50', '2026-10-01', 'x', 'x', 1, 11),
+               ('producer_industrial', '10.51.11', 'Молоко, кроме сырого', 'т', 60000, 60, 'Российская Федерация', 'country', NULL, '2026-09-01', 'x', 'x', 1, 11)`);
+    const { loadSupplier } = await lib();
+    const card = await loadSupplier("c1", { q: "", category: null }, NOW);
+    expect(card?.market).toHaveLength(1);
+    const [m] = card!.market;
+    expect(m.categoryName).toBe("Молочные продукты · Молоко и сливки");
+    expect(m.consumer.map((f) => [f.territoryName, f.price])).toEqual([["Московская область", 95]]);
+    expect(m.producer.map((f) => f.pricePerKg)).toEqual([60]);
+    expect(card!.offers[0].ourCategory).toBe("Молочные продукты · Молоко и сливки");
   });
 
   it("lists everything without a product or category", async () => {
@@ -144,6 +171,7 @@ describe.skipIf(!dbAvailable)("search and supplier card on fss_test", () => {
     await sql(`INSERT INTO offers (id, source, source_url, title, category, price_from, price_unit, marketplace_supplier_id,
                  fetched_at, raw_path, import_run_id, first_seen_at, last_seen_at)
                VALUES (8, 'napolke', 'https://napolke.test/p8', 'Сыр моцарелла', 'Молочные продукты, яйца', 130, 'шт', 2, $1, 'raw', 1, $1, $1)`, [NOW]);
+    await sql(`UPDATE offers SET category_id = 11 WHERE id = 8`);
     // Offer 1 of the registry company sits elsewhere, but the company's own city wins.
     await sql(`UPDATE offers SET place_id = 3, geo_precision = 'city' WHERE id = 1`);
 

@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { OpenStoredCompare, RemoveFromCompare, SyncCompareList } from "@/components/CompareClient";
 import { Card, RegistryChip } from "@/components/ui";
-import { categoryById } from "@/lib/categories";
+import { categoryLabel } from "@/lib/categories";
+import { loadCategoryTree } from "@/lib/categories-db";
 import { buildCompareRows, differingRows } from "@/lib/compare";
 import { supplierTypeLabel } from "@/lib/format";
 import { regionName } from "@/lib/regions";
@@ -58,7 +59,8 @@ async function Compare({ searchParams }: { searchParams: PageProps<"/compare">["
     return `/compare?${p}`;
   };
   const cardHref = (key: string) => `/suppliers/${key}${base.size ? `?${base}` : ""}`;
-  const contextLabel = [query.q, categoryById(query.category)?.label, query.regions.map((c) => regionName(c)).join(", ")]
+  const tree = await loadCategoryTree();
+  const contextLabel = [query.q, categoryLabel(tree, query.category), query.regions.map((c) => regionName(c)).join(", ")]
     .filter(Boolean)
     .join(" · ");
   const columns = `200px repeat(${Math.max(cards.length, 1)}, minmax(220px, 1fr))`;

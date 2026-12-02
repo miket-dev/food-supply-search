@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CompareButton } from "@/components/CompareButton";
 import { Badge, Card, ExternalLink, NoData, RegistryChip, SectionTitle } from "@/components/ui";
-import { categoryById } from "@/lib/categories";
+import { categoryLabel } from "@/lib/categories";
+import { loadCategoryTree } from "@/lib/categories-db";
 import {
   entityTypeLabel,
   formatAgo,
@@ -39,10 +40,10 @@ async function Supplier({ params, searchParams }: Pick<PageProps<"/suppliers/[ke
   const [{ key }, raw] = await Promise.all([params, searchParams]);
   const query = parseSearchParams(raw);
   await connection();
-  const card = await loadSupplier(key, { q: query.q, category: query.category });
+  const [card, tree] = await Promise.all([loadSupplier(key, { q: query.q, category: query.category }), loadCategoryTree()]);
   if (!card) notFound();
 
-  const searchLabel = [query.q, categoryById(query.category)?.label, query.regions.map((c) => regionName(c)).join(", ")].filter(Boolean).join(" · ");
+  const searchLabel = [query.q, categoryLabel(tree, query.category), query.regions.map((c) => regionName(c)).join(", ")].filter(Boolean).join(" · ");
   const matching = card.offers.filter((o) => o.matches);
   const relevant = matching.length ? matching : card.offers;
   const priced = relevant.filter((o) => o.priceFrom !== null).sort((a, b) => (a.priceFrom ?? 0) - (b.priceFrom ?? 0))[0];
@@ -109,6 +110,7 @@ async function Supplier({ params, searchParams }: Pick<PageProps<"/suppliers/[ke
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
           <Offers card={card} query={query} />
+          <Market card={card} />
           <Conditions card={card} query={query} />
           <Company card={card} />
         </div>
@@ -171,6 +173,47 @@ function Offers({ card, query }: { card: SupplierCard; query: SearchQuery }) {
   );
 }
 
+/** Rosstat reference prices for the categories of the offers (todo-FS-11, FS-20): consumer
+ * prices are the upper bound, producer prices the lower one; wholesale is usually in between. */
+function Market({ card }: { card: SupplierCard }) {
+  if (!card.market.length) return null;
+  const month = (d: Date) => d.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+  const figure = (f: SupplierCard["market"][number]["consumer"][number]) =>
+    f.pricePerKg !== null ? `${formatNumber(f.pricePerKg)} ₽/кг` : `${formatNumber(f.price)} ₽${f.unit ? ` за ${f.unit}` : ""}`;
+  return (
+    <section>
+      <SectionTitle title="Ориентир рынка" note="Росстат: средние цены производителей и в магазинах; оптовая цена обычно между ними" />
+      <Card className="flex flex-col divide-y divide-line-soft">
+        {card.market.map((m) => (
+          <div key={m.categoryName} className="grid gap-3 px-5 py-4 md:grid-cols-[200px_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="text-[13px] font-medium">{m.categoryName}</div>
+            {[
+              { title: "Производители", items: m.producer },
+              { title: "Магазины", items: m.consumer },
+            ].map((side) => (
+              <div key={side.title} className="text-[13px]">
+                <div className="mb-1 text-[11px] tracking-[.06em] text-muted uppercase">{side.title}</div>
+                {side.items.length ? (
+                  <ul className="flex flex-col gap-1">
+                    {side.items.map((f) => (
+                      <li key={`${f.productName}-${f.territoryName}`}>
+                        <span className="text-ink-2">{f.productName}</span> — <span className="tnum">{figure(f)}</span>
+                        <span className="text-[11px] text-faint"> · {f.territoryName}, {month(f.period)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <NoData>нет данных</NoData>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </Card>
+    </section>
+  );
+}
+
 /** One offer as an accordion row: the summary is the table row, the body has the card details. */
 function OfferRow({ offer: o, conditions }: { offer: SupplierOffer; conditions: MarketplaceConditions[] }) {
   const own = o.marketplaceSupplierId ? conditions.find((c) => c.id === o.marketplaceSupplierId) : undefined;
@@ -183,7 +226,7 @@ function OfferRow({ offer: o, conditions }: { offer: SupplierOffer; conditions: 
             <span className="font-medium">{o.title}</span>
           </div>
           <div className="tnum mt-0.5 pl-5 text-[11px] text-faint">
-            {[sourceLabel(o.source), o.category, o.city ?? o.regionLabel].filter(Boolean).join(" · ")}
+            {[sourceLabel(o.source), o.ourCategory ?? o.category, o.city ?? o.regionLabel].filter(Boolean).join(" · ")}
           </div>
         </div>
         <span className={`tnum ${o.priceFrom !== null ? "text-sm" : "text-[13px] text-faint"}`}>
@@ -199,6 +242,7 @@ function OfferRow({ offer: o, conditions }: { offer: SupplierOffer; conditions: 
 
 function OfferDetails({ offer: o, conditions: c }: { offer: SupplierOffer; conditions?: MarketplaceConditions }) {
   const facts: [string, string | null][] = [
+    ["Категория", o.ourCategory],
     ["Категория на площадке", o.categoryPath ?? o.category],
     ["Цена как на карточке", o.priceText],
     ["Мин. партия", o.minBatch],

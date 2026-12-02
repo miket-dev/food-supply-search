@@ -29,7 +29,7 @@ describe("parseSearchParams", () => {
   it("drops unknown and malformed values", () => {
     const q = parseSearchParams({
       q: `  ${"а".repeat(300)}  `,
-      cat: "nope",
+      cat: "Nope!",
       region: "77,99,50,77,'; drop",
       type: "retail",
       entity: "x",

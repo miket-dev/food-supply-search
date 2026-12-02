@@ -198,6 +198,8 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
   `offers.category_id`, `market_prices.category_id`, `company_categories` (`okved_main` / `offers`)
   и печатает, что осталось без категории; запускать после импортов и правок правил. 46.39 и 46.3
   намеренно без правил — категорию дают только предложения.
+  В интерфейсе категории читаются из базы (`apps/web/src/lib/categories-db.ts`), отдельного списка
+  в коде нет; коридор Росстата в карточке — `apps/web/src/lib/market-prices.ts`.
 - **XML из государственных источников:** парсить через `lxml` с выключенным разрешением сущностей
   и сетью (`resolve_entities=False, no_network=True`); большие файлы читать потоково через
   `iterparse`, очищая элементы по ходу.

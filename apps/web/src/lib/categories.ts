@@ -1,36 +1,20 @@
-// Product categories the search offers, each mapped to the category names marketplaces use
-// (offers.category: productcenter and napolke so far). Temporary list (todo-FS-6, D4): marketplace categories are to be consolidated
-// into one directory later. When a marketplace brings new category names, add them here.
+// Our two-level category directory (todo-FS-20): groups and subgroups from the `categories`
+// table, which is the source of truth (D2). This module holds the shared types and pure helpers;
+// loading from the database is in categories-db.ts (server only).
 
-export type Category = {
-  id: string;
-  label: string;
-  /** Exact values of offers.category, per marketplace. */
-  offerCategories: readonly string[];
-};
+export type CategoryLeaf = { slug: string; name: string };
+export type CategoryGroup = CategoryLeaf & { children: CategoryLeaf[] };
 
-export const CATEGORIES: readonly Category[] = [
-  { id: "dairy", label: "Молочные продукты", offerCategories: ["Молочные продукты", "Молочные продукты, яйца"] },
-  { id: "meat", label: "Мясо и колбасы", offerCategories: ["Мясо", "Гастрономия"] },
-  { id: "fish", label: "Рыба и морепродукты", offerCategories: ["Рыба, морепродукты", "Рыба и морепродукты"] },
-  { id: "eggs", label: "Яйцо", offerCategories: ["Яйцо", "Молочные продукты, яйца"] },
-  { id: "produce", label: "Овощи, фрукты, ягоды, грибы", offerCategories: ["Овощи", "Фрукты", "Ягоды", "Грибы"] },
-  { id: "grocery", label: "Бакалея и крупы", offerCategories: ["Бакалея", "Крупы", "Бакалея, специи, приправы"] },
-  { id: "bakery", label: "Хлеб и мучные изделия", offerCategories: ["Хлебобулочные изделия", "Мучные изделия", "Хлеб, хлебобулочные изделия"] },
-  { id: "confectionery", label: "Кондитерские изделия", offerCategories: ["Кондитерские изделия"] },
-  { id: "icecream", label: "Мороженое", offerCategories: ["Мороженое"] },
-  { id: "drinks", label: "Напитки", offerCategories: ["Напитки", "Соки, воды, напитки"] },
-  { id: "tea", label: "Чай, кофе, какао", offerCategories: ["Чай, кофе, какао"] },
-  { id: "canned", label: "Консервы", offerCategories: ["Консервы", "Консервированные продукты"] },
-  { id: "sauces", label: "Соусы и приправы", offerCategories: ["Соусы", "Майонез, кетчуп, соусы, горчица"] },
-  { id: "ingredients", label: "Пищевые ингредиенты", offerCategories: ["Пищевые ингредиенты"] },
-  { id: "ready", label: "Готовая еда, кулинария, заморозка", offerCategories: ["Кулинария", "Еда быстрого приготовления", "Готовые блюда", "Заморозка и полуфабрикаты"] },
-  { id: "snacks", label: "Снеки и орехи", offerCategories: ["Снековая продукция", "Орехи", "Чипсы, снеки, закуски, семечки"] },
-  { id: "special", label: "Детское, диетическое, здоровое питание", offerCategories: ["Детское питание", "Диетическое питание", "Спортивное питание", "Здоровое питание"] },
-];
+/** A category slug as it may appear in the URL (`cat`); existence is checked against the database. */
+export const CATEGORY_SLUG = /^[a-z0-9-]{1,40}$/;
 
-const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
-
-export function categoryById(id: string | null | undefined): Category | null {
-  return (id && BY_ID.get(id)) || null;
+/** "Группа" or "Группа · Подгруппа" for a slug, or null when the slug is unknown. */
+export function categoryLabel(tree: readonly CategoryGroup[], slug: string | null | undefined): string | null {
+  if (!slug) return null;
+  for (const group of tree) {
+    if (group.slug === slug) return group.name;
+    const child = group.children.find((c) => c.slug === slug);
+    if (child) return `${group.name} · ${child.name}`;
+  }
+  return null;
 }

@@ -2,14 +2,14 @@
 
 import Form from "next/form";
 import { useRef } from "react";
-import { CATEGORIES } from "@/lib/categories";
+import type { CategoryGroup } from "@/lib/categories";
 import { REGION_PRESETS, REGIONS } from "@/lib/regions";
 import type { SearchQuery } from "@/lib/search-params";
 
 const select = "h-9 rounded-full border border-line-2 bg-white px-3 text-[13px]";
 
 /** GET form: the search lives in the URL. Selects and checkboxes apply at once. */
-export function SearchForm({ query }: { query: SearchQuery }) {
+export function SearchForm({ query, categories }: { query: SearchQuery; categories: readonly CategoryGroup[] }) {
   const form = useRef<HTMLFormElement>(null);
   const submit = () => form.current?.requestSubmit();
   const regionValue = query.regions.join(",");
@@ -42,10 +42,15 @@ export function SearchForm({ query }: { query: SearchQuery }) {
           <span className="sr-only">Категория</span>
           <select name="cat" defaultValue={query.category ?? ""} onChange={submit} className={select}>
             <option value="">Все категории</option>
-            {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
+            {categories.map((g) => (
+              <optgroup key={g.slug} label={g.name}>
+                <option value={g.slug}>{g.name} — все</option>
+                {g.children.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
