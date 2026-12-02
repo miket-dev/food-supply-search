@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Fragment, Suspense } from "react";
 import { CompareButton } from "@/components/CompareButton";
 import { MarketReferences } from "@/components/MarketReference";
+import { SupplierNotes } from "@/components/SupplierNotes";
 import { Badge, Card, ExternalLink, NoData, RegistryChip, SectionTitle } from "@/components/ui";
 import { categoryLabel } from "@/lib/categories";
 import { loadCategoryTree } from "@/lib/categories-db";
@@ -21,6 +22,7 @@ import {
   supplierTypeLabel,
 } from "@/lib/format";
 import { updatedAt } from "@/lib/freshness";
+import { loadNotes } from "@/lib/notes";
 import { regionName } from "@/lib/regions";
 import { mailtoHref, safeHttpUrl, telHref } from "@/lib/safe-url";
 import { contextParams, parseSearchParams, searchHref, type SearchQuery } from "@/lib/search-params";
@@ -56,11 +58,12 @@ async function Supplier({ params, searchParams }: Pick<PageProps<"/suppliers/[ke
   const state = offerTableParams(raw);
   const context = { q: query.q, category: query.category };
   await connection();
-  const [card, tree, table, categories] = await Promise.all([
+  const [card, tree, table, categories, notes] = await Promise.all([
     loadSupplier(key, context),
     loadCategoryTree(),
     loadSupplierOffers(key, context, state.page, state.categoryId),
     loadOfferCategories(key),
+    loadNotes(key),
   ]);
   if (!card || !table) notFound();
 
@@ -138,6 +141,7 @@ async function Supplier({ params, searchParams }: Pick<PageProps<"/suppliers/[ke
         {/* Contacts float beside the offers on wide screens, like the preview on the search page. */}
         <aside className="flex max-w-full flex-[1_1_320px] flex-col gap-5 md:max-w-[380px] lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
           <Contacts contacts={card.contacts} company={card.company} />
+          <SupplierNotes supplierKey={card.key} notes={notes} />
         </aside>
       </div>
     </>

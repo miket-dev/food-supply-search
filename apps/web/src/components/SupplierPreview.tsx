@@ -1,5 +1,7 @@
 import { connection } from "next/server";
-import { formatAgo, sourceLabel, supplierTypeLabel } from "@/lib/format";
+import { formatAgo, formatDateTime, sourceLabel, supplierTypeLabel } from "@/lib/format";
+import { authorLabel, notePreview } from "@/lib/note-input";
+import { noteStats } from "@/lib/notes";
 import { regionName } from "@/lib/regions";
 import { mailtoHref, telHref } from "@/lib/safe-url";
 import type { SearchQuery } from "@/lib/search-params";
@@ -10,8 +12,9 @@ import { Card, ExternalLink, NoData, RegistryChip } from "./ui";
 /** Side panel of the search page: the picked supplier's price, contacts and sources. */
 export async function SupplierPreview({ supplierKey, query, hit }: { supplierKey: string; query: SearchQuery; hit?: SupplierHit }) {
   await connection();
-  const card = await loadSupplier(supplierKey, { q: query.q, category: query.category });
+  const [card, stats] = await Promise.all([loadSupplier(supplierKey, { q: query.q, category: query.category }), noteStats([supplierKey])]);
   if (!card) return null;
+  const notes = stats.get(supplierKey);
 
   const matching = card.offers.filter((o) => o.matches);
   const offers = matching.length ? matching : card.offers;
@@ -60,6 +63,16 @@ export async function SupplierPreview({ supplierKey, query, hit }: { supplierKey
         {email && (mailtoHref(email.value) ? <a href={mailtoHref(email.value) as string} className="no-underline">{email.value}</a> : <span>{email.value}</span>)}
         {site && <ExternalLink href={site.value} className="text-ink-3" />}
       </div>
+
+      {notes && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] text-muted">Заметки: {notes.count}</div>
+          <div className="text-[13px] leading-snug break-words text-ink-2">{notePreview(notes.last.body)}</div>
+          <div className="tnum text-[11px] text-muted">
+            {authorLabel(notes.last.author)} · {formatDateTime(notes.last.createdAt)}
+          </div>
+        </div>
+      )}
 
       <div className="tnum text-[11px] leading-relaxed text-muted">{sources.join(" · ")}</div>
 

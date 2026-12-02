@@ -6,6 +6,7 @@ import { regionName } from "@/lib/regions";
 import { searchSuppliers } from "@/lib/search";
 import { contextParams, searchHref, type SearchQuery } from "@/lib/search-params";
 import { groupByPoint } from "@/lib/map-points";
+import { noteStats } from "@/lib/notes";
 import { buildSearchPage, priceCell, type RankedHit, type SearchSummary } from "@/lib/search-results";
 import { CompareButton } from "./CompareButton";
 import { OpenIcon } from "./icons";
@@ -37,6 +38,8 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
   const selected = map
     ? (query.selected ?? active?.suppliers[0]?.hit.key ?? null)
     : (result.rows.find((r) => r.key === query.selected)?.key ?? query.selected ?? result.rows[0]?.key);
+  // Note badges on the list's rows (todo-FS-23); the map has no rows to put them on.
+  const notes = map ? new Map<string, number>() : await noteCounts(result.rows.map((r) => r.key));
 
   return (
     <>
@@ -63,7 +66,7 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
               <span className="text-right">Действия</span>
             </div>
             {result.rows.map((row) => (
-              <ResultRow key={row.key} row={row} query={query} selected={row.key === selected} context={context} />
+              <ResultRow key={row.key} row={row} query={query} selected={row.key === selected} context={context} notes={notes.get(row.key) ?? 0} />
             ))}
           </Card>
           <Pagination query={query} page={result.page} pageCount={result.pageCount} />
@@ -80,6 +83,11 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
       </div>
     </>
   );
+}
+
+async function noteCounts(keys: string[]): Promise<Map<string, number>> {
+  const stats = await noteStats(keys);
+  return new Map([...stats].map(([key, s]) => [key, s.count]));
 }
 
 /** "Список | Карта" switch; filters and the picked supplier survive the switch. */
@@ -157,7 +165,7 @@ function SummaryTiles({ summary }: { summary: SearchSummary }) {
   );
 }
 
-function ResultRow({ row, query, selected, context }: { row: RankedHit; query: SearchQuery; selected: boolean; context: URLSearchParams }) {
+function ResultRow({ row, query, selected, context, notes }: { row: RankedHit; query: SearchQuery; selected: boolean; context: URLSearchParams; notes: number }) {
   const price = priceCell(row);
   // The marketplace edit date when it gives one; otherwise only when we last saw the offer.
   const updated = row.lastEditedAt ? `изм. ${formatAgo(row.lastEditedAt)}` : `проверено ${formatAgo(row.lastSeenAt)}`;
@@ -182,6 +190,7 @@ function ResultRow({ row, query, selected, context }: { row: RankedHit; query: S
               {r.label}
             </Badge>
           ))}
+          {notes > 0 && <Badge>Заметки: {notes}</Badge>}
         </div>
       </div>
       <div>

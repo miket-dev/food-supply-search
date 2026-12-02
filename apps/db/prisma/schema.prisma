@@ -569,3 +569,17 @@ model CompanyCategory {
   @@index([categoryId])
   @@map("company_categories")
 }
+
+/// Manager notes about a supplier (FS-23). The only table the web app writes to; importers never
+/// touch it. supplier_key is the key from the URL (apps/web/src/lib/supplier-key.ts: c<id>,
+/// i<ИНН>, o<id>, m<id>), stable across imports. No users: author is free text (todo-FS-23, N2).
+model SupplierNote {
+  id          Int      @id @default(autoincrement())
+  supplierKey String   @map("supplier_key")
+  body        String   @db.VarChar(2000)
+  author      String?  @db.VarChar(100)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([supplierKey, createdAt])
+  @@map("supplier_notes")
+}

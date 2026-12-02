@@ -11,6 +11,7 @@ import { supplierTypeLabel } from "@/lib/format";
 import { regionName } from "@/lib/regions";
 import { telHref } from "@/lib/safe-url";
 import { contextParams, parseSearchParams, searchHref } from "@/lib/search-params";
+import { noteStats } from "@/lib/notes";
 import { loadSupplier } from "@/lib/supplier";
 import { parseKeyList } from "@/lib/supplier-key";
 
@@ -47,8 +48,9 @@ async function Compare({ searchParams }: { searchParams: PageProps<"/compare">["
 
   await connection();
   const context = { q: query.q, category: query.category };
-  const cards = (await Promise.all(keys.map((k) => loadSupplier(k, context)))).filter((c) => c !== null);
-  const allRows = buildCompareRows(cards, query.regions);
+  const [loaded, notes] = await Promise.all([Promise.all(keys.map((k) => loadSupplier(k, context))), noteStats(keys)]);
+  const cards = loaded.filter((c) => c !== null);
+  const allRows = buildCompareRows(cards, query.regions, notes);
   const rows = diffOnly ? differingRows(allRows) : allRows;
 
   const base = contextParams(query);

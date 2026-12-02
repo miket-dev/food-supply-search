@@ -38,6 +38,18 @@ export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Moscow" }).format(date);
 }
 
+/** "02.12.2026, 14:05" (Moscow time), for notes. */
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  }).format(date);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "сегодня", "3 дня назад", "2 мес. назад", "4 года назад". */

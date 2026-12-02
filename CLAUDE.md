@@ -23,7 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 |---|---|
 | `apps/db` | Prisma: схема и миграции — единственный владелец схемы БД (npm workspace `@fss/db`) |
 | `apps/scraper` | Python (uv): импортёры и скраперы, пишут в таблицы, созданные Prisma |
-| `apps/web` | Next.js-приложение (FS-6): поиск, карточка, сравнение; читает базу через Prisma Client из `@fss/db`, ничего в неё не пишет (npm workspace `@fss/web`) |
+| `apps/web` | Next.js-приложение (FS-6): поиск, карточка, сравнение; читает базу через Prisma Client из `@fss/db`; пишет только заметки менеджера (`supplier_notes`, FS-23) (npm workspace `@fss/web`) |
 
 В корне: `docker-compose.yml` (локальный PostgreSQL), `scripts/` (скачивание датасетов),
 `data/raw/` (скачанные датасеты, в `.gitignore`), `docs/sources/` (происхождение и схемы

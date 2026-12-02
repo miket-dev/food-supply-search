@@ -227,7 +227,8 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
 
 ## Веб-приложение (`apps/web`)
 
-Next.js 16 (Turbopack, `cacheComponents`), React 19, Tailwind v4, Vitest. Только чтение базы.
+Next.js 16 (Turbopack, `cacheComponents`), React 19, Tailwind v4, Vitest. Только чтение базы,
+кроме заметок менеджера (`supplier_notes`, ниже).
 
 ```bash
 npm run web:dev                  # dev-сервер; переменные — из корневого .env (root-env.ts)
@@ -268,6 +269,15 @@ npm run web:build                # production-сборка (урок 9: соби
   метки собираются через DOM и `textContent`, без HTML-строк из данных. Тайлы — константы в
   `lib/map-config.ts` (сейчас OpenStreetMap; провайдер для production — `PO-DISCUSS.md`, вопрос
   10). Атрибуция OSM и hflabs/city (CC BY-SA 4.0) обязательна.
+- **Заметки менеджера** (todo-FS-23): единственная таблица, в которую пишет веб,
+  `supplier_notes` (ключ поставщика из URL, текст ≤ 2000, необязательный автор ≤ 100, дата
+  сервера); импортёры её не трогают. Запись — Server Actions в `app/suppliers/[key]/actions.ts`,
+  каждое действие само проверяет сессию (`verifySessionToken`), не полагаясь только на
+  `proxy.ts`; ввод проверяет `lib/note-input.ts` (zod, общий с формой), данные — `lib/notes.ts`.
+  Правки нет: добавить и удалить (с подтверждением). Автора помнит браузер (`localStorage`), учётных
+  записей нет. Видны в карточке (блок у контактов), плашкой «Заметки: N» в поиске (только список)
+  и в превью, строкой «Последняя заметка» в сравнении. Новая запись из веба — только по такому же
+  образцу: Server Action с проверкой сессии, своя таблица, импортёры её не трогают.
 - **Срез по товарам** (todo-FS-22): товар — страница площадки, `offers.source_url` (у napolke на
   одной странице предложения поставщик × регион, у productcenter страница — карточка одного
   поставщика); между площадками товары не сопоставляются. В URL — `/products/<id>`, где id —

@@ -49,7 +49,7 @@ export async function sql(text: string, params: unknown[] = []): Promise<pg.Quer
 
 export async function truncateAll(): Promise<void> {
   await sql(
-    `TRUNCATE supplier_contacts, offers, marketplace_suppliers, company_activity_signals, company_products,
+    `TRUNCATE supplier_notes, supplier_contacts, offers, marketplace_suppliers, company_activity_signals, company_products,
        company_okveds, companies, places, crawl_pages, categories, market_prices, import_runs RESTART IDENTITY CASCADE`,
   );
 }

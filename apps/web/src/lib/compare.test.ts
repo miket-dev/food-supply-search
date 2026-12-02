@@ -138,3 +138,12 @@ describe("compare conditions", () => {
     expect(ids).not.toContain("minBatch");
   });
 });
+
+describe("compare notes", () => {
+  it("shows the newest note with its author, or that there are none", () => {
+    const last = { id: 2, supplierKey: "c1", body: "Прислали КП", author: null, createdAt: new Date("2026-12-01T10:00:00Z") };
+    const cells = buildCompareRows([card("c1", {}), card("c2", {})], [], new Map([["c1", { count: 3, last }]])).find((r) => r.id === "note")!.cells;
+    expect(cells[0]).toMatchObject({ value: "Прислали КП", note: "без подписи · 01.12.2026 · всего 3", empty: false });
+    expect(cells[1]).toMatchObject({ value: "нет заметок", empty: true });
+  });
+});

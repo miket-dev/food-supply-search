@@ -12,6 +12,8 @@ import {
   sourceLabel,
   supplierTypeLabel,
 } from "./format";
+import { authorLabel, notePreview } from "./note-input";
+import type { NoteStat } from "./notes";
 import { regionName } from "./regions";
 import type { MarketplaceConditions, SupplierCard, SupplierOffer } from "./supplier";
 
@@ -158,7 +160,11 @@ function firstText(offers: readonly SupplierOffer[], pick: (o: SupplierOffer) =>
   return null;
 }
 
-export function buildCompareRows(cards: readonly SupplierCard[], regions: readonly string[] = []): CompareRow[] {
+export function buildCompareRows(
+  cards: readonly SupplierCard[],
+  regions: readonly string[] = [],
+  notes: ReadonlyMap<string, NoteStat> = new Map(),
+): CompareRow[] {
   const rows: CompareRow[] = [];
 
   rows.push({
@@ -278,6 +284,16 @@ export function buildCompareRows(cards: readonly SupplierCard[], regions: readon
       if (!phones && !emails) return { ...NO_DATA, note: "контактов нет" };
       const parts = [phones && `${phones} тел.`, emails && `${emails} e-mail`].filter(Boolean);
       return cell(parts.join(", "), [...new Set(c.contacts.map((x) => sourceLabel(x.source)))].join(", "));
+    }),
+  });
+  rows.push({
+    id: "note",
+    label: "Последняя заметка",
+    cells: cards.map((c) => {
+      const stat = notes.get(c.key);
+      if (!stat) return { ...NO_DATA, value: "нет заметок", note: "" };
+      const total = stat.count > 1 ? ` · всего ${stat.count}` : "";
+      return cell(notePreview(stat.last.body), `${authorLabel(stat.last.author)} · ${formatDate(stat.last.createdAt)}${total}`);
     }),
   });
 
