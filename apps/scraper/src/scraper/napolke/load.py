@@ -129,9 +129,32 @@ def parse_saved(rows: list[Saved], summary: LoadSummary) -> Parsed:
         except (FileNotFoundError, ApiError) as exc:
             summary.skipped_files += 1
             print(f"  skipped {row.raw_path}: {exc}", file=sys.stderr)
+    spread_nationwide(parsed)
     summary.offers = len(parsed.offers)
     summary.with_price = sum(1 for p, *_ in parsed.offers.values() if p.price is not None)
     return parsed
+
+
+def spread_nationwide(parsed: Parsed) -> None:
+    """Suppliers present in every loaded region deliver nationwide; the crawl fetches their price
+    list once (first region). Copy those offers to every other region where the supplier has
+    terms, so a region filter finds them (todo-FS-14 D5)."""
+    regions = {geo for _, geo in parsed.terms}
+    if len(regions) < 2:
+        return
+    geos_of: dict[str, set[str]] = {}
+    for supplier, geo in parsed.terms:
+        geos_of.setdefault(supplier, set()).add(geo)
+    nationwide = {s for s, geos in geos_of.items() if geos == regions}
+    for (url, _variant), (product, geo, row, page) in list(parsed.offers.items()):
+        supplier = product.supplier_id
+        if supplier not in nationwide:
+            continue
+        for other in geos_of[supplier] - {geo}:
+            key = (url, f"{supplier}@{other}")
+            if key not in parsed.offers:
+                parsed.offers[key] = (product, other, row, page)
+                parsed.counts[(supplier, other)] = parsed.counts.get((supplier, other), 0) + 1
 
 
 def _stored(path: Path) -> str:

@@ -177,8 +177,10 @@ def geo_db(db):
             """INSERT INTO offers (source, source_url, title, region, city, fetched_at, raw_path,
                                    import_run_id, first_seen_at, last_seen_at)
                VALUES ('productcenter', 'https://pc.test/1', 'Товар', 'Белгородская область',
-                       'Губкин', now(), 'x', %s, now(), now())""",
-            (run_id,),
+                       'Губкин', now(), 'x', %s, now(), now()),
+                      ('productcenter', 'https://pc.test/2', 'Товар', 'Московская область',
+                       'Москва', now(), 'x', %s, now(), now())""",
+            (run_id, run_id),
         )
         cur.execute(
             """INSERT INTO marketplace_suppliers (source, external_id, region_geo_id, region,
@@ -214,6 +216,14 @@ def test_import_and_geocode(geo_db, tmp_path):
         "7700000002": "Белгород/region",
         "7700000003": "Москва/city",
     }
-    assert rows(geo_db, "SELECT geo_precision::text FROM offers") == [("city",)]
+    offers = dict(
+        rows(
+            geo_db,
+            """SELECT o.source_url, p.name || '/' || o.geo_precision::text
+                                    FROM offers o JOIN places p ON p.id = o.place_id""",
+        )
+    )
+    # Moscow under "Московская область" on the marketplace is still the city of Moscow
+    assert offers == {"https://pc.test/1": "Губкин/city", "https://pc.test/2": "Москва/city"}
     ms = dict(rows(geo_db, "SELECT external_id, geo_precision::text FROM marketplace_suppliers"))
     assert ms == {"11-1": "region", "11-2": "city"}

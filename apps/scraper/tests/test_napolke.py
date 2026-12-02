@@ -68,6 +68,27 @@ def test_supplier_info_legal_details():
     )
 
 
+def test_unsafe_supplier_ids_are_rejected():
+    items = [
+        {"id": "../../apps", "displayName": "X"},
+        {"id": "C:/Users", "displayName": "Y"},
+        {"id": "11-0001", "displayName": "OK"},
+    ]
+    assert [t.external_id for t in parse_suppliers_in_region(items)] == ["11-0001"]
+    with pytest.raises(ApiError):
+        parse_supplier_info({"id": "../x"})
+
+
+def test_paths_outside_the_raw_copy_are_refused(tmp_path):
+    from scraper.napolke.crawl import inside
+
+    assert (
+        inside(tmp_path, tmp_path / "prices" / "g" / "11-1") == tmp_path / "prices" / "g" / "11-1"
+    )
+    with pytest.raises(ApiError):
+        inside(tmp_path, tmp_path / "prices" / ".." / ".." / "elsewhere")
+
+
 def test_supplier_info_drops_bad_inn():
     info = parse_supplier_info({"id": "11-1", "inn": "5029155751", "ogrn": "12"})
     assert info.inn is None and info.ogrn is None
@@ -238,8 +259,9 @@ def test_crawl_requests(registry_db, tmp_path):
 def test_parse_loads_suppliers_and_offers(registry_db, tmp_path):
     crawl(registry_db, FakeApi(), tmp_path)
     summary = run_parse(registry_db)
-    assert (summary.offers, summary.with_price, summary.inserted) == (3, 3, 3)
-    assert summary.in_registry == 3
+    # the test distributor is in both regions (nationwide): its 3 offers are in each region (D5)
+    assert (summary.offers, summary.with_price, summary.inserted) == (6, 6, 6)
+    assert summary.in_registry == 6
     assert (summary.suppliers, summary.suppliers_with_inn, summary.suppliers_in_registry) == (
         2,
         1,
@@ -269,7 +291,7 @@ def test_parse_loads_suppliers_and_offers(registry_db, tmp_path):
         """SELECT o.variant, o.price_from::text, o.price_text, o.price_unit, o.min_batch,
                   o.region, o.category, ms.min_order_cost::text
              FROM offers o JOIN marketplace_suppliers ms ON ms.id = o.marketplace_supplier_id
-            WHERE o.title LIKE 'Масло сладко-сливочное%%'""",
+            WHERE o.title LIKE 'Масло сладко-сливочное%%' AND o.region = 'Москва'""",
     )
     assert offer == [
         (
@@ -283,11 +305,18 @@ def test_parse_loads_suppliers_and_offers(registry_db, tmp_path):
             "7000.00",
         )
     ]
+    spb = rows(
+        registry_db,
+        """SELECT o.variant, ms.region FROM offers o
+             JOIN marketplace_suppliers ms ON ms.id = o.marketplace_supplier_id
+            WHERE o.title LIKE 'Масло сладко-сливочное%%' AND o.region = 'Санкт-Петербург'""",
+    )
+    assert spb == [(f"{DIST1}@{SPB}", "Санкт-Петербург")]  # nationwide supplier: copy in SPb
     (signal,) = rows(
         registry_db, "SELECT signal FROM company_activity_signals WHERE source = 'napolke'"
     )
     assert signal == (
-        "Продаёт на napolke.ru: товаров — 3, регионов — 1, прайс обновлён — 01.12.2026",
+        "Продаёт на napolke.ru: товаров — 3, регионов — 2, прайс обновлён — 01.12.2026",
     )
 
 
@@ -295,7 +324,7 @@ def test_parse_is_idempotent(registry_db, tmp_path):
     crawl(registry_db, FakeApi(), tmp_path)
     run_parse(registry_db)
     second = run_parse(registry_db)
-    assert (second.inserted, second.updated) == (0, 3)
+    assert (second.inserted, second.updated) == (0, 6)
     assert rows(registry_db, "SELECT count(*) FROM marketplace_suppliers") == [(3,)]
     assert rows(registry_db, "SELECT count(*) FROM company_activity_signals") == [(1,)]
 

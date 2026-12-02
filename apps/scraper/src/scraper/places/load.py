@@ -10,7 +10,11 @@ from psycopg import sql
 
 from ..rosstat.load import registry_regions
 from ..rosstat.parse import region_key
-from .parse import Geocoder, parse_city_csv
+from .parse import Geocoder, parse_city_csv, place_key
+
+# Marketplaces put Moscow under "Московская область" (and so on): a federal city named in the
+# offer is its own region.
+FEDERAL_CITY_REGION = {"москва": "77", "санкт-петербург": "78", "севастополь": "92"}
 
 
 @dataclass
@@ -130,7 +134,8 @@ def geocode(conn: psycopg.Connection) -> GeocodeSummary:
         )
         points = []
         for oid, region, city in cur.fetchall():
-            point = geo.locate(code_of(region), city)
+            code = FEDERAL_CITY_REGION.get(place_key(city) or "") or code_of(region)
+            point = geo.locate(code, city)
             summary.offers[point.precision if point else "none"] += 1
             if point:
                 points.append((oid, point.lat, point.lng, point.precision, point.place_id))

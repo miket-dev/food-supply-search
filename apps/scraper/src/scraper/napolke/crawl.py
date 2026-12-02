@@ -99,6 +99,13 @@ class CrawlSummary:
     blocked: str | None = None
 
 
+def inside(root: Path, path: Path) -> Path:
+    """The path, refusing anything that resolves outside the raw copy (ids come from the site)."""
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ApiError(f"refusing a path outside {root}: {path}")
+    return path
+
+
 def stored_path(path: Path) -> str:
     try:
         return path.relative_to(config.REPO_ROOT).as_posix()
@@ -194,7 +201,13 @@ def _crawl(conn, crawler, regions, limit, max_age_days, raw_root, summary, log) 
         body = {"supplierId": supplier, "region": region_body(geo, regions[geo])}
         result = _post(crawler, SUPPLIER_INFO_URL, body)
         load_json(result.body)
-        path = save_raw(raw_root, f"suppliers/{supplier}.json.gz", result.body)
+        path = save_raw(
+            raw_root,
+            inside(raw_root, raw_root / "suppliers" / f"{supplier}.json.gz")
+            .relative_to(raw_root)
+            .as_posix(),
+            result.body,
+        )
         _record(conn, key, "card", path, _now())
         summary.infos_fetched += 1
 
@@ -208,7 +221,7 @@ def _crawl(conn, crawler, regions, limit, max_age_days, raw_root, summary, log) 
             continue
         if limit is not None and summary.price_lists_fetched >= limit:
             break
-        folder = raw_root / "prices" / geo / supplier
+        folder = inside(raw_root, raw_root / "prices" / geo / supplier)
         shutil.rmtree(folder, ignore_errors=True)  # stale pages must not survive a refetch
         offset = 0
         for _ in range(MAX_PAGES):

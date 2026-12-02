@@ -27,6 +27,12 @@ PAY_TYPES = {
     "CARD": "картой",
 }
 SEO_NAME = re.compile(r"^[a-z0-9_-]{1,300}$")
+# Supplier ids become file and folder names of the raw copy: anything else is rejected.
+SUPPLIER_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def supplier_id(value: object) -> str | None:
+    return value if isinstance(value, str) and SUPPLIER_ID.match(value) else None
 
 
 class ApiError(RuntimeError):
@@ -183,7 +189,7 @@ def food_category(ids: object, categories: dict[int, tuple[str, int]]) -> tuple[
 def parse_suppliers_in_region(data: list) -> list[SupplierTerms]:
     out = []
     for item in data if isinstance(data, list) else []:
-        sid, name = text(item.get("id"), 64), text(item.get("displayName"), 200)
+        sid, name = supplier_id(item.get("id")), text(item.get("displayName"), 200)
         if not sid or not name:
             continue
         delivery = item.get("deliveryInfo") or {}
@@ -233,13 +239,13 @@ def parse_suppliers_page(body: bytes) -> list[SupplierTerms]:
 
 
 def parse_supplier_info(data: dict) -> SupplierInfo:
-    if not isinstance(data, dict) or not text(data.get("id"), 64):
-        raise ApiError("supplier info without id")
+    if not isinstance(data, dict) or not supplier_id(data.get("id")):
+        raise ApiError("supplier info without a valid id")
     inn = text(data.get("inn"), 12)
     ogrn = text(data.get("ogrn"), 15)
     kpp = text(data.get("kpp"), 9)
     return SupplierInfo(
-        external_id=text(data["id"], 64),
+        external_id=data["id"],
         display_name=text(data.get("displayName"), 200),
         legal_name=text(data.get("name"), 300),
         inn=inn if valid_inn(inn) else None,
@@ -280,7 +286,7 @@ def parse_catalog_page(data: list, categories: dict[int, tuple[str, int]]) -> li
     for item in data if isinstance(data, list) else []:
         offer = item.get("offer_with_min_price") or {}
         uuid, title = text(item.get("uuid"), 64), text(item.get("name"), 300)
-        seo, supplier = item.get("seo_name"), text(offer.get("supplier_id"), 64)
+        seo, supplier = item.get("seo_name"), supplier_id(offer.get("supplier_id"))
         if (
             not uuid
             or not title
