@@ -17,6 +17,8 @@ export function SearchForm({ query }: { query: SearchQuery }) {
 
   return (
     <Form ref={form} action="/" className="flex flex-col gap-3.5" role="search">
+      {/* A new search stays on the map when the map is open (todo-FS-21). */}
+      {query.view === "map" && <input type="hidden" name="view" value="map" />}
       <label className="relative block">
         <span className="sr-only">Товар</span>
         <svg className="absolute top-1/2 left-[22px] -translate-y-1/2" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0C0C0D" strokeWidth="1.8" aria-hidden="true">

@@ -6,7 +6,7 @@ import { EDITED_MONTHS, NOT_SEEN_DAYS } from "./freshness";
 import { OFFER_REGION_LABEL, OFFER_SUPPLIER_KEY, OFFERS_WITH_KEYS, productMatchFilters } from "./offer-sql";
 import { regionCodeFromName } from "./regions";
 import type { SearchQuery } from "./search-params";
-import type { SupplierHit } from "./search-results";
+import type { SupplierHit, SupplierPoint } from "./search-results";
 
 // Search over marketplace offers only (todo-FS-6, D4): an offer matches by category and text,
 // its supplier is found through the supplier key, and registry data is joined for display,
@@ -54,6 +54,7 @@ type HitRow = {
   has_conditions: boolean;
   min_order_cost: number | null;
   free_delivery: boolean | null;
+  points: SupplierPoint[] | null;
 };
 
 /** All suppliers matching the search, unranked. The caller ranks, counts and pages them. */
@@ -89,9 +90,25 @@ export async function searchSuppliers(query: SearchQuery, now: Date = new Date()
              COALESCE(o.company_id, ms.company_id) AS company_id,
              COALESCE(o.supplier_inn, ms.inn) AS inn,
              COALESCE(ms.display_name, o.supplier_name, o.supplier_legal_name, ms.legal_name) AS marketplace_name,
-             ${OFFER_SUPPLIER_KEY} AS skey
+             ${OFFER_SUPPLIER_KEY} AS skey,
+             -- Map point (todo-FS-21): the registry company's city; else the marketplace supplier's
+             -- price region (napolke, M3); else the offer's city (productcenter).
+             CASE WHEN pc.id IS NOT NULL THEN pc.place_id WHEN ms.id IS NOT NULL THEN ms.place_id ELSE o.place_id END AS point_place,
+             CASE WHEN pc.id IS NOT NULL THEN pc.geo_precision WHEN ms.id IS NOT NULL THEN ms.geo_precision ELSE o.geo_precision END::text AS point_precision,
+             (pc.id IS NULL AND ms.id IS NOT NULL) AS point_price_region
       FROM ${OFFERS_WITH_KEYS}
+      LEFT JOIN companies pc ON pc.id = COALESCE(o.company_id, ms.company_id)
       ${where(offerFilters)}
+    ),
+    points AS (
+      -- Distinct supplier × place first: JSON for a few thousand rows, not for every offer.
+      SELECT d.skey,
+             json_agg(json_build_object('placeId', p.id, 'lat', p.lat, 'lng', p.lng, 'name', p.name,
+                                        'precision', d.point_precision, 'priceRegion', d.point_price_region)) AS points
+      FROM (SELECT DISTINCT skey, point_place, point_precision, point_price_region
+            FROM keyed WHERE point_place IS NOT NULL) d
+      JOIN places p ON p.id = d.point_place
+      GROUP BY d.skey
     ),
     agg AS (
       SELECT skey,
@@ -129,10 +146,11 @@ export async function searchSuppliers(query: SearchQuery, now: Date = new Date()
              OR a.inn IN (SELECT supplier_inn FROM supplier_contacts WHERE supplier_inn IS NOT NULL)
              OR a.supplier_url IN (SELECT supplier_key FROM supplier_contacts)) IS TRUE AS has_contacts,
            COALESCE(cond.has_conditions, false) AS has_conditions,
-           cond.min_order_cost, cond.free_delivery
+           cond.min_order_cost, cond.free_delivery, pt.points
     FROM agg a
     LEFT JOIN companies c ON c.id = a.company_id
     LEFT JOIN unit_prices up ON up.skey = a.skey
+    LEFT JOIN points pt ON pt.skey = a.skey
     LEFT JOIN LATERAL (
       SELECT bool_or(x.min_order_cost IS NOT NULL OR x.delivery_cost IS NOT NULL OR x.delivery_days IS NOT NULL
                      OR x.nearest_delivery_date IS NOT NULL OR x.payment_types IS NOT NULL) AS has_conditions,
@@ -171,5 +189,6 @@ function toHit(r: HitRow): SupplierHit {
     hasConditions: r.has_conditions,
     minOrderCost: r.min_order_cost,
     freeDelivery: r.free_delivery,
+    points: r.points ?? [],
   };
 }

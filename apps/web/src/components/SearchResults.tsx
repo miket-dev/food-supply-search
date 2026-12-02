@@ -5,8 +5,11 @@ import { formatAgo, formatNumber, sourceLabel, supplierTypeLabel } from "@/lib/f
 import { regionName } from "@/lib/regions";
 import { searchSuppliers } from "@/lib/search";
 import { contextParams, searchHref, type SearchQuery } from "@/lib/search-params";
+import { groupByPoint } from "@/lib/map-points";
 import { buildSearchPage, priceCell, type RankedHit, type SearchSummary } from "@/lib/search-results";
 import { CompareButton } from "./CompareButton";
+import { OpenIcon } from "./icons";
+import { activePoint, MapResults } from "./MapResults";
 import { SupplierPreview } from "./SupplierPreview";
 import { Badge, Card, NoData, RegistryChip } from "./ui";
 
@@ -27,8 +30,13 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
     );
   }
 
-  const selected = result.rows.find((r) => r.key === query.selected)?.key ?? query.selected ?? result.rows[0]?.key;
   const context = contextParams(query);
+  // The map shows every hit, not one page (todo-FS-21); its default pick is the active point's first supplier.
+  const map = query.view === "map" ? groupByPoint(hits) : null;
+  const active = map ? activePoint(map, query) : null;
+  const selected = map
+    ? (query.selected ?? active?.suppliers[0]?.hit.key ?? null)
+    : (result.rows.find((r) => r.key === query.selected)?.key ?? query.selected ?? result.rows[0]?.key);
 
   return (
     <>
@@ -37,8 +45,15 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
         <section className="min-w-0 flex-[999_1_560px]">
           <div className="mb-3.5 flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-semibold tracking-tight">Поставщики</h1>
-            <span className="text-[13px] text-muted">по баллам ранжирования · без цены не опускаются вниз</span>
+            <span className="text-[13px] text-muted">
+              {map ? "на карте — все найденные, по городам" : "по баллам ранжирования · без цены не опускаются вниз"}
+            </span>
+            <ViewToggle query={query} />
           </div>
+          {map ? (
+            <MapResults map={map} query={query} active={active} selected={selected} context={context} />
+          ) : (
+            <>
           <Card className="overflow-hidden">
             <div className="tnum hidden grid-cols-[minmax(0,1fr)_220px_96px_120px_84px] gap-4 border-b border-line px-5 py-3.5 text-[11px] tracking-[.06em] text-muted uppercase md:grid">
               <span>Поставщик</span>
@@ -52,6 +67,8 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
             ))}
           </Card>
           <Pagination query={query} page={result.page} pageCount={result.pageCount} />
+            </>
+          )}
         </section>
         {selected && (
           <aside className="sticky top-6 hidden max-w-[400px] flex-[1_1_340px] lg:block">
@@ -62,6 +79,29 @@ export async function SearchResults({ query }: { query: SearchQuery }) {
         )}
       </div>
     </>
+  );
+}
+
+/** "Список | Карта" switch; filters and the picked supplier survive the switch. */
+function ViewToggle({ query }: { query: SearchQuery }) {
+  const tab = (view: SearchQuery["view"], label: string) => {
+    const on = query.view === view;
+    return (
+      <Link
+        href={searchHref(query, { view, page: 1, point: null })}
+        scroll={false}
+        aria-current={on ? "page" : undefined}
+        className={`rounded-[9px] px-4 py-2 text-[13px] no-underline ${on ? "bg-white font-semibold shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "font-medium text-ink-3"}`}
+      >
+        {label}
+      </Link>
+    );
+  };
+  return (
+    <nav aria-label="Вид результатов" className="ml-auto flex rounded-xl bg-chip p-1">
+      {tab("list", "Список")}
+      {tab("map", "Карта")}
+    </nav>
   );
 }
 
@@ -192,14 +232,5 @@ function Pagination({ query, page, pageCount }: { query: SearchQuery; page: numb
       {page < pageCount ? <Link className={link} href={searchHref(query, { page: page + 1, selected: null })}>Дальше →</Link> : null}
       <NoData>по 50 на странице</NoData>
     </nav>
-  );
-}
-
-function OpenIcon() {
-  // An arrow out of a card: open the supplier page.
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M13 4h7v7M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
-    </svg>
   );
 }

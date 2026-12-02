@@ -127,6 +127,46 @@ describe.skipIf(!dbAvailable)("search and supplier card on fss_test", () => {
     expect(napolke?.offers[0].marketplaceSupplierId).toBe(1);
   });
 
+  it("returns map points: company city, offer city, napolke price regions", async () => {
+    await sql(`INSERT INTO places (id, fias_id, name, region, region_code, is_region_centre, lat, lng)
+               VALUES (1, 'f-msk', 'Москва', 'Москва', '77', true, 55.75, 37.62),
+                      (2, 'f-pod', 'Подольск', 'Московская', '50', false, 55.43, 37.54),
+                      (3, 'f-nsk', 'Новосибирск', 'Новосибирская', '54', true, 55.03, 82.92),
+                      (4, 'f-spb', 'Санкт-Петербург', 'Санкт-Петербург', '78', true, 59.94, 30.31)`);
+    await sql(`UPDATE companies SET place_id = 2, geo_precision = 'city' WHERE id = 1`);
+    await sql(`UPDATE offers SET place_id = 1, geo_precision = 'city' WHERE id = 3`);
+    await sql(`UPDATE offers SET place_id = 3, geo_precision = 'region' WHERE id IN (4, 5)`);
+    // A napolke supplier with price lists in Moscow and Saint Petersburg.
+    await sql(`UPDATE marketplace_suppliers SET place_id = 1, geo_precision = 'city' WHERE id = 1`);
+    await sql(`INSERT INTO marketplace_suppliers (id, source, external_id, region_geo_id, region, display_name, source_url, fetched_at,
+                 import_run_id, place_id, geo_precision)
+               VALUES (2, 'napolke', 'S1', '2', 'Санкт-Петербург', 'Сырная лавка', 'https://napolke.test/s1?r=2', $1, 1, 4, 'city')`, [NOW]);
+    await sql(`INSERT INTO offers (id, source, source_url, title, category, price_from, price_unit, marketplace_supplier_id,
+                 fetched_at, raw_path, import_run_id, first_seen_at, last_seen_at)
+               VALUES (8, 'napolke', 'https://napolke.test/p8', 'Сыр моцарелла', 'Молочные продукты, яйца', 130, 'шт', 2, $1, 'raw', 1, $1, $1)`, [NOW]);
+    // Offer 1 of the registry company sits elsewhere, but the company's own city wins.
+    await sql(`UPDATE offers SET place_id = 3, geo_precision = 'city' WHERE id = 1`);
+
+    const places = (hits: { key: string; points: { name: string; precision: string; priceRegion: boolean }[] }[], key: string) =>
+      hits.find((h) => h.key === key)?.points.map((p) => [p.name, p.precision, p.priceRegion]).sort();
+
+    const all = await search({ cat: "dairy", priced: "0" });
+    expect(places(all, "c1")).toEqual([["Подольск", "city", false]]);
+    expect(places(all, "i7701234567")).toEqual([["Москва", "city", false]]);
+    expect(places(all, "o4")).toEqual([["Новосибирск", "region", false]]);
+    expect(places(all, "m1")).toEqual([
+      ["Москва", "city", true],
+      ["Санкт-Петербург", "city", true],
+    ]);
+    // The region filter keeps only that region's price list.
+    expect(places(await search({ cat: "dairy", region: "78" }), "m1")).toEqual([["Санкт-Петербург", "city", true]]);
+  });
+
+  it("leaves suppliers without coordinates without points", async () => {
+    const hits = await search({ priced: "0" });
+    expect(hits.every((h) => h.points.length === 0)).toBe(true);
+  });
+
   it("returns null for keys that name nothing", async () => {
     const { loadSupplier } = await lib();
     expect(await loadSupplier("c999")).toBeNull();

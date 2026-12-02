@@ -15,6 +15,8 @@ describe("parseSearchParams", () => {
       freeDelivery: false,
       page: 1,
       selected: null,
+      view: "list",
+      point: null,
     });
   });
 
@@ -34,6 +36,8 @@ describe("parseSearchParams", () => {
       minorder: "-5",
       page: "abc",
       sel: "c1;drop",
+      view: "globe",
+      pt: "0",
     });
     expect(q.q).toHaveLength(MAX_QUERY_LENGTH);
     expect(q.category).toBeNull();
@@ -43,10 +47,12 @@ describe("parseSearchParams", () => {
     expect(q.maxMinOrder).toBeNull();
     expect(q.page).toBe(1);
     expect(q.selected).toBeNull();
+    expect(q.view).toBe("list");
+    expect(q.point).toBeNull();
   });
 
   it("round-trips through searchHref", () => {
-    const query = parseSearchParams({ q: "сыр", cat: "dairy", region: "77,50", type: "producer", entity: "ul", priced: "0", active: "1", minorder: "5000", freedelivery: "1", page: "2", sel: "c1" });
+    const query = parseSearchParams({ q: "сыр", cat: "dairy", region: "77,50", type: "producer", entity: "ul", priced: "0", active: "1", minorder: "5000", freedelivery: "1", page: "2", sel: "c1", view: "map", pt: "12" });
     const href = searchHref(query);
     const back = parseSearchParams(Object.fromEntries(new URLSearchParams(href.slice(2))));
     expect(back).toEqual(query);

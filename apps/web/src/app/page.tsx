@@ -19,7 +19,8 @@ export default function SearchPage({ searchParams }: PageProps<"/">) {
 
 async function Search({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const query = parseSearchParams(await searchParams);
-  const resultsKey = searchHref({ ...query, selected: null });
+  // Picking a supplier or a map point keeps the results mounted (the map keeps its zoom).
+  const resultsKey = searchHref({ ...query, selected: null, point: null });
   return (
     <>
       <section className="flex max-w-[1080px] flex-col gap-3.5">
@@ -37,7 +38,7 @@ async function Search({ searchParams }: { searchParams: PageProps<"/">["searchPa
 
 /** Removable chips for every active condition. */
 function ActiveConditions({ query }: { query: SearchQuery }) {
-  const reset = { page: 1, selected: null };
+  const reset = { page: 1, selected: null, point: null };
   const chips: { k: string; v: string; href: string }[] = [];
   if (query.q) chips.push({ k: "товар", v: query.q, href: searchHref(query, { ...reset, q: "" }) });
   const category = categoryById(query.category);

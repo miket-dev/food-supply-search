@@ -23,6 +23,10 @@ export type SearchQuery = {
   page: number;
   /** Row picked for the preview panel. */
   selected: string | null;
+  /** Results as a list or on the map (todo-FS-21). */
+  view: "list" | "map";
+  /** Map point (places.id) whose suppliers are listed beside the map. */
+  point: number | null;
 };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -57,6 +61,8 @@ const schema = z.object({
   freedelivery: flag,
   page: z.coerce.number().int().min(1).max(MAX_PAGE).catch(1),
   sel: z.preprocess((v) => (typeof v === "string" && parseSupplierKey(v) ? v : null), z.string().nullable()),
+  view: z.enum(["list", "map"]).catch("list"),
+  pt: z.coerce.number().int().positive().max(2_147_483_647).nullable().catch(null),
 });
 
 export function parseSearchParams(raw: RawParams): SearchQuery {
@@ -74,6 +80,8 @@ export function parseSearchParams(raw: RawParams): SearchQuery {
     freeDelivery: p.freedelivery,
     page: p.page,
     selected: p.sel,
+    view: p.view,
+    point: p.pt,
   };
 }
 
@@ -93,6 +101,8 @@ export function searchHref(query: SearchQuery, overrides: Partial<SearchQuery> =
   if (s.freeDelivery) params.set("freedelivery", "1");
   if (s.page > 1) params.set("page", String(s.page));
   if (s.selected) params.set("sel", s.selected);
+  if (s.view === "map") params.set("view", "map");
+  if (s.point) params.set("pt", String(s.point));
   const text = params.toString();
   return text ? `/?${text}` : "/";
 }

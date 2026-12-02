@@ -50,6 +50,6 @@ export async function sql(text: string, params: unknown[] = []): Promise<pg.Quer
 export async function truncateAll(): Promise<void> {
   await sql(
     `TRUNCATE supplier_contacts, offers, marketplace_suppliers, company_activity_signals, company_products,
-       company_okveds, companies, crawl_pages, import_runs RESTART IDENTITY CASCADE`,
+       company_okveds, companies, places, crawl_pages, import_runs RESTART IDENTITY CASCADE`,
   );
 }

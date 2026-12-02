@@ -4,6 +4,20 @@ import { rankingReasons, rankSuppliers, type RankingReason } from "./ranking";
 
 export type Price = { price: number; unit: string | null; currency: string | null; source: string; title: string };
 
+/**
+ * A supplier's map point (FS-18 coordinates, todo-FS-21): a place from the city directory.
+ * precision "region" means a village or settlement placed at its region centre; priceRegion marks
+ * a marketplace supplier placed where its price list applies, not where it is (M3).
+ */
+export type SupplierPoint = {
+  placeId: number;
+  lat: number;
+  lng: number;
+  name: string;
+  precision: "city" | "region";
+  priceRegion: boolean;
+};
+
 export type SupplierHit = {
   key: string;
   name: string;
@@ -30,6 +44,8 @@ export type SupplierHit = {
   hasConditions: boolean;
   minOrderCost: number | null;
   freeDelivery: boolean | null;
+  /** Where to show the supplier on the map; empty when it has no coordinates. */
+  points: SupplierPoint[];
 };
 
 export type RankedHit = SupplierHit & { score: number; reasons: RankingReason[] };

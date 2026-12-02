@@ -54,6 +54,7 @@ function hit(over: Partial<SupplierHit>): SupplierHit {
     hasConditions: false,
     minOrderCost: null,
     freeDelivery: null,
+    points: [],
     ...over,
   };
 }
