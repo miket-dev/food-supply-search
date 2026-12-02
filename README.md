@@ -179,3 +179,16 @@ cd apps/scraper
 uv run python -m scraper.categories seed    # один раз, в пустую базу
 uv run python -m scraper.categories apply   # после каждого импорта и правки правил
 ```
+
+## Копия базы для хостинга
+
+Хостинг прототипа — небольшой PostgreSQL (0,25 vCPU, 1 ГиБ RAM). Полная локальная база ~10 ГБ, из
+них ~9,4 ГБ — таблица `company_okveds` (все ОКВЭД всех компаний), которую интерфейс не использует.
+Копия для хостинга выгружается со всей схемой, но без данных этой таблицы (~725 МБ):
+
+```bash
+bash scripts/export-hosting-db.sh   # → data/export/fss-hosting.dump (~73 МБ, вне git)
+pg_restore --no-owner --no-privileges -d "$HOSTING_DATABASE_URL" data/export/fss-hosting.dump
+```
+
+В дампе есть персональные данные ИП и контакты — только для базы в РФ за паролем приложения.

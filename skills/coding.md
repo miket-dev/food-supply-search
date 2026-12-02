@@ -47,6 +47,7 @@ uv run python -m scraper.places import          # → places
 uv run python -m scraper.places geocode         # точки карты; запускать после каждого импорта
 uv run python -m scraper.categories seed        # стартовый справочник категорий (только в пустую базу)
 uv run python -m scraper.categories apply       # категории предложениям, компаниям, ценам Росстата
+bash scripts/export-hosting-db.sh               # дамп для хостинга: без данных company_okveds (~725 МБ)
 
 # проверки перед передачей работы (из apps/scraper)
 uv run ruff check . && uv run ruff format --check . && uv run pytest
