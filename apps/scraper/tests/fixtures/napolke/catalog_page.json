@@ -1,0 +1,862 @@
+{
+ "result": 0,
+ "data": [
+  {
+   "uuid": "1ecf309f-97e1-4ac3-9e18-cbd6b66e2302",
+   "name": "Масло сладко-сливочное Брест-Литовск несоленое 82,5% 180 гр., обертка",
+   "brand": 188,
+   "brand_name": "Брест-Литовск",
+   "category_ids": [
+    110
+   ],
+   "images": [
+    "75093238-3e6d-45b3-a41f-82bee427b98a"
+   ],
+   "seo_name": "maslo_sladko_slivochnoe_brest_litovsk_nesolenoe_82_5_180_gr_obertka-1ecf309f-97e1-4ac3-9e18-cbd6b66e2302",
+   "attributes": {
+    "country": {
+     "id": 126,
+     "val": "Беларусь"
+    },
+    "type": {
+     "id": 323,
+     "val": "Сливочное масло"
+    },
+    "bonus_program": true,
+    "boxing": "обертка",
+    "expiration": {
+     "val": 2,
+     "sub_type": "expiration",
+     "um": "мес",
+     "ui_um": "мес"
+    },
+    "logistics": {
+     "sub_type": "logistics",
+     "ui": {
+      "product": "",
+      "temperature": "+1 ... +5",
+      "package": ""
+     },
+     "temperature": {
+      "min": 1,
+      "max": 5
+     },
+     "product": {},
+     "package": {}
+    },
+    "weight": {
+     "val": 180,
+     "sub_type": "weight",
+     "um": "кг",
+     "ui_um": "гр"
+    }
+   },
+   "favorite": false,
+   "tags": [],
+   "deliveryUnit": {
+    "um": "шт.",
+    "mult": 1
+   },
+   "markers": {
+    "top_sales": true
+   },
+   "price": 271.09,
+   "priceDetails": {
+    "amount": "271.09",
+    "currency": "RUB"
+   },
+   "has_case_sale": false,
+   "offer_with_min_price": {
+    "pricelist_id": 14442,
+    "uuid": "1ecf309f-97e1-4ac3-9e18-cbd6b66e2302",
+    "supplier_id": "11-00000000000000001767",
+    "supplier_display_name": "Мещерские Росы ТД",
+    "supplier_product_id": "2c2bb7ec-72ed-4ae3-9022-02c8bdf5bafd",
+    "price": {
+     "delivery_prepaid": 271.09,
+     "pickup_prepaid": 271.09
+    },
+    "priceDetails": {
+     "amount": "271.09",
+     "currency": "RUB"
+    },
+    "pricelist_updated_date": "2026-12-01T15:00:33.05675+03:00",
+    "pricelist_for_compare": false,
+    "minOrderCost": 7000,
+    "minOrderCostDetails": {
+     "amount": "7000.00",
+     "currency": "RUB"
+    },
+    "deliveryUnit": {
+     "um": "упак (10 шт)",
+     "mult": 10
+    },
+    "deliveryInfo": {
+     "deliveryPriceData": {
+      "fixed": 0,
+      "fixedDetails": {
+       "amount": "0.00",
+       "currency": "RUB"
+      },
+      "delivery_price_type": "FIXED",
+      "order_cost": {}
+     },
+     "deliveryPriceDetails": {
+      "amount": "0.00",
+      "currency": "RUB"
+     },
+     "nearestDeliveryDate": "2026-12-03",
+     "supplierId": "11-00000000000000001767",
+     "nonWorkingDays": [],
+     "deliveryDays": {
+      "sunday": false,
+      "saturday": true,
+      "monday": true,
+      "tuesday": true,
+      "wednesday": true,
+      "thursday": true,
+      "friday": true
+     },
+     "needCard": false,
+     "unloading_terms": [
+      {
+       "name": "Разгрузка из машины, без заноса в точку",
+       "type": "NEAR_TRUCK"
+      }
+     ],
+     "orderReturnInfo": {
+      "type": "NOT_SUPPORT_RETURNS"
+     },
+     "bonusProgram": true,
+     "minOrderCost": 7000,
+     "minOrderCostDetails": {
+      "amount": "7000.00",
+      "currency": "RUB"
+     },
+     "order_limit": {},
+     "paymentInfo": {
+      "isCache": true,
+      "accountingSystem": "",
+      "payTypes": [
+       "CASHLESS",
+       "CREDIT_OFFLINE",
+       "CASH"
+      ],
+      "isCardOnDelivery": false,
+      "defermentPeriod": 0,
+      "isCacheless": true,
+      "isDefermentPayment": false,
+      "payInfos": [
+       {
+        "payType": "CREDIT_OFFLINE",
+        "isDeferment": false
+       },
+       {
+        "payType": "CASH",
+        "isDeferment": false
+       },
+       {
+        "payType": "CASHLESS",
+        "isDeferment": false
+       }
+      ],
+      "send_invoice_type": "MANUAL"
+     }
+    },
+    "taxationSystem": {
+     "vatTaxation": true,
+     "displayedName": "Общая система налогообложения",
+     "name": "GSV"
+    },
+    "supplier_user_rating": 4.59
+   },
+   "offers": {
+    "data": [
+     {
+      "pricelist_id": 14442,
+      "uuid": "1ecf309f-97e1-4ac3-9e18-cbd6b66e2302",
+      "supplier_id": "11-00000000000000001767",
+      "supplier_display_name": "Мещерские Росы ТД",
+      "supplier_product_id": "2c2bb7ec-72ed-4ae3-9022-02c8bdf5bafd",
+      "price": {
+       "delivery_prepaid": 271.09,
+       "pickup_prepaid": 271.09
+      },
+      "priceDetails": {
+       "amount": "271.09",
+       "currency": "RUB"
+      },
+      "pricelist_updated_date": "2026-12-01T15:00:33.05675+03:00",
+      "pricelist_for_compare": false,
+      "minOrderCost": 7000,
+      "minOrderCostDetails": {
+       "amount": "7000.00",
+       "currency": "RUB"
+      },
+      "deliveryUnit": {
+       "um": "упак (10 шт)",
+       "mult": 10
+      },
+      "deliveryInfo": {
+       "deliveryPriceData": {
+        "fixed": 0,
+        "fixedDetails": {
+         "amount": "0.00",
+         "currency": "RUB"
+        },
+        "delivery_price_type": "FIXED",
+        "order_cost": {}
+       },
+       "deliveryPriceDetails": {
+        "amount": "0.00",
+        "currency": "RUB"
+       },
+       "nearestDeliveryDate": "2026-12-03",
+       "supplierId": "11-00000000000000001767",
+       "nonWorkingDays": [],
+       "deliveryDays": {
+        "sunday": false,
+        "saturday": true,
+        "monday": true,
+        "tuesday": true,
+        "wednesday": true,
+        "thursday": true,
+        "friday": true
+       },
+       "needCard": false,
+       "unloading_terms": [
+        {
+         "name": "Разгрузка из машины, без заноса в точку",
+         "type": "NEAR_TRUCK"
+        }
+       ],
+       "orderReturnInfo": {
+        "type": "NOT_SUPPORT_RETURNS"
+       },
+       "bonusProgram": true,
+       "minOrderCost": 7000,
+       "minOrderCostDetails": {
+        "amount": "7000.00",
+        "currency": "RUB"
+       },
+       "order_limit": {},
+       "paymentInfo": {
+        "isCache": true,
+        "accountingSystem": "",
+        "payTypes": [
+         "CASHLESS",
+         "CREDIT_OFFLINE",
+         "CASH"
+        ],
+        "isCardOnDelivery": false,
+        "defermentPeriod": 0,
+        "isCacheless": true,
+        "isDefermentPayment": false,
+        "payInfos": [
+         {
+          "payType": "CREDIT_OFFLINE",
+          "isDeferment": false
+         },
+         {
+          "payType": "CASH",
+          "isDeferment": false
+         },
+         {
+          "payType": "CASHLESS",
+          "isDeferment": false
+         }
+        ],
+        "send_invoice_type": "MANUAL"
+       }
+      },
+      "taxationSystem": {
+       "vatTaxation": true,
+       "displayedName": "Общая система налогообложения",
+       "name": "GSV"
+      },
+      "supplier_user_rating": 4.59
+     }
+    ],
+    "count": 1
+   }
+  },
+  {
+   "uuid": "3d546056-7a01-458a-9f23-e3e50da1d5fe",
+   "name": "Масло сливочное Экомилк 82,5% 180 гр., обертка",
+   "brand": 66,
+   "brand_name": "Экомилк",
+   "manufacturer_id": "9605589c-5c43-436a-a4d9-f6cad25d8d3a",
+   "manufacturer_display_name": "АО «Озерецкий молочный комбинат»",
+   "category_ids": [
+    110
+   ],
+   "images": [
+    "04459f09-2cba-4c39-a847-1686b0dbc301"
+   ],
+   "seo_name": "maslo_slivochnoe_e_komilk_82_5_180_gr_obertka-3d546056-7a01-458a-9f23-e3e50da1d5fe",
+   "attributes": {
+    "country": {
+     "id": 643,
+     "val": "Россия"
+    },
+    "type": {
+     "id": 323,
+     "val": "Сливочное масло"
+    },
+    "bonus_program": true,
+    "boxing": "обертка",
+    "expiration": {
+     "val": 2,
+     "sub_type": "expiration",
+     "um": "мес",
+     "ui_um": "мес"
+    },
+    "logistics": {
+     "sub_type": "logistics",
+     "ui": {
+      "product": "",
+      "temperature": "+2 ... +6",
+      "package": ""
+     },
+     "temperature": {
+      "min": 2,
+      "max": 6
+     },
+     "product": {},
+     "package": {}
+    },
+    "weight": {
+     "val": 180,
+     "sub_type": "weight",
+     "um": "кг",
+     "ui_um": "гр"
+    }
+   },
+   "favorite": false,
+   "tags": [],
+   "deliveryUnit": {
+    "um": "шт.",
+    "mult": 1
+   },
+   "markers": {
+    "top_sales": true
+   },
+   "price": 152.55,
+   "priceDetails": {
+    "amount": "152.55",
+    "currency": "RUB"
+   },
+   "has_case_sale": false,
+   "offer_with_min_price": {
+    "pricelist_id": 14442,
+    "uuid": "3d546056-7a01-458a-9f23-e3e50da1d5fe",
+    "supplier_id": "11-00000000000000001767",
+    "supplier_display_name": "Мещерские Росы ТД",
+    "supplier_product_id": "ff0cb419-14bc-431a-a492-4786f4bd2a21",
+    "price": {
+     "delivery_prepaid": 152.55,
+     "pickup_prepaid": 152.55
+    },
+    "priceDetails": {
+     "amount": "152.55",
+     "currency": "RUB"
+    },
+    "pricelist_updated_date": "2026-12-01T15:00:33.05675+03:00",
+    "pricelist_for_compare": false,
+    "minOrderCost": 7000,
+    "minOrderCostDetails": {
+     "amount": "7000.00",
+     "currency": "RUB"
+    },
+    "deliveryUnit": {
+     "um": "упак (13 шт)",
+     "mult": 13
+    },
+    "deliveryInfo": {
+     "deliveryPriceData": {
+      "fixed": 0,
+      "fixedDetails": {
+       "amount": "0.00",
+       "currency": "RUB"
+      },
+      "delivery_price_type": "FIXED",
+      "order_cost": {}
+     },
+     "deliveryPriceDetails": {
+      "amount": "0.00",
+      "currency": "RUB"
+     },
+     "nearestDeliveryDate": "2026-12-03",
+     "supplierId": "11-00000000000000001767",
+     "nonWorkingDays": [],
+     "deliveryDays": {
+      "sunday": false,
+      "saturday": true,
+      "monday": true,
+      "tuesday": true,
+      "wednesday": true,
+      "thursday": true,
+      "friday": true
+     },
+     "needCard": false,
+     "unloading_terms": [
+      {
+       "name": "Разгрузка из машины, без заноса в точку",
+       "type": "NEAR_TRUCK"
+      }
+     ],
+     "orderReturnInfo": {
+      "type": "NOT_SUPPORT_RETURNS"
+     },
+     "bonusProgram": true,
+     "minOrderCost": 7000,
+     "minOrderCostDetails": {
+      "amount": "7000.00",
+      "currency": "RUB"
+     },
+     "order_limit": {},
+     "paymentInfo": {
+      "isCache": true,
+      "accountingSystem": "",
+      "payTypes": [
+       "CASHLESS",
+       "CREDIT_OFFLINE",
+       "CASH"
+      ],
+      "isCardOnDelivery": false,
+      "defermentPeriod": 0,
+      "isCacheless": true,
+      "isDefermentPayment": false,
+      "payInfos": [
+       {
+        "payType": "CREDIT_OFFLINE",
+        "isDeferment": false
+       },
+       {
+        "payType": "CASH",
+        "isDeferment": false
+       },
+       {
+        "payType": "CASHLESS",
+        "isDeferment": false
+       }
+      ],
+      "send_invoice_type": "MANUAL"
+     }
+    },
+    "taxationSystem": {
+     "vatTaxation": true,
+     "displayedName": "Общая система налогообложения",
+     "name": "GSV"
+    },
+    "supplier_user_rating": 4.59
+   },
+   "offers": {
+    "data": [
+     {
+      "pricelist_id": 14442,
+      "uuid": "3d546056-7a01-458a-9f23-e3e50da1d5fe",
+      "supplier_id": "11-00000000000000001767",
+      "supplier_display_name": "Мещерские Росы ТД",
+      "supplier_product_id": "ff0cb419-14bc-431a-a492-4786f4bd2a21",
+      "price": {
+       "delivery_prepaid": 152.55,
+       "pickup_prepaid": 152.55
+      },
+      "priceDetails": {
+       "amount": "152.55",
+       "currency": "RUB"
+      },
+      "pricelist_updated_date": "2026-12-01T15:00:33.05675+03:00",
+      "pricelist_for_compare": false,
+      "minOrderCost": 7000,
+      "minOrderCostDetails": {
+       "amount": "7000.00",
+       "currency": "RUB"
+      },
+      "deliveryUnit": {
+       "um": "упак (13 шт)",
+       "mult": 13
+      },
+      "deliveryInfo": {
+       "deliveryPriceData": {
+        "fixed": 0,
+        "fixedDetails": {
+         "amount": "0.00",
+         "currency": "RUB"
+        },
+        "delivery_price_type": "FIXED",
+        "order_cost": {}
+       },
+       "deliveryPriceDetails": {
+        "amount": "0.00",
+        "currency": "RUB"
+       },
+       "nearestDeliveryDate": "2026-12-03",
+       "supplierId": "11-00000000000000001767",
+       "nonWorkingDays": [],
+       "deliveryDays": {
+        "sunday": false,
+        "saturday": true,
+        "monday": true,
+        "tuesday": true,
+        "wednesday": true,
+        "thursday": true,
+        "friday": true
+       },
+       "needCard": false,
+       "unloading_terms": [
+        {
+         "name": "Разгрузка из машины, без заноса в точку",
+         "type": "NEAR_TRUCK"
+        }
+       ],
+       "orderReturnInfo": {
+        "type": "NOT_SUPPORT_RETURNS"
+       },
+       "bonusProgram": true,
+       "minOrderCost": 7000,
+       "minOrderCostDetails": {
+        "amount": "7000.00",
+        "currency": "RUB"
+       },
+       "order_limit": {},
+       "paymentInfo": {
+        "isCache": true,
+        "accountingSystem": "",
+        "payTypes": [
+         "CASHLESS",
+         "CREDIT_OFFLINE",
+         "CASH"
+        ],
+        "isCardOnDelivery": false,
+        "defermentPeriod": 0,
+        "isCacheless": true,
+        "isDefermentPayment": false,
+        "payInfos": [
+         {
+          "payType": "CREDIT_OFFLINE",
+          "isDeferment": false
+         },
+         {
+          "payType": "CASH",
+          "isDeferment": false
+         },
+         {
+          "payType": "CASHLESS",
+          "isDeferment": false
+         }
+        ],
+        "send_invoice_type": "MANUAL"
+       }
+      },
+      "taxationSystem": {
+       "vatTaxation": true,
+       "displayedName": "Общая система налогообложения",
+       "name": "GSV"
+      },
+      "supplier_user_rating": 4.59
+     }
+    ],
+    "count": 1
+   }
+  },
+  {
+   "uuid": "9ab747d5-ff8c-437e-843c-cc5877df5222",
+   "name": "Молоко ЭкоНива Professional Line ультрапастеризованное 3,2% 1 л., тетра-пак",
+   "brand": 24725,
+   "brand_name": "ЭкоНива",
+   "manufacturer_id": "89b76182-37f1-4b1c-8008-17c49fe986e1",
+   "manufacturer_display_name": "ООО «ЭкоНива Молоко Воронеж»",
+   "category_ids": [
+    108
+   ],
+   "images": [
+    "7b30a9ab-5a8b-43fd-a75c-042ad29c8d82"
+   ],
+   "seo_name": "moloko_e_koniva_professional_line_ul_trapasterizovannoe_3_2_1_l_tetra_pak-9ab747d5-ff8c-437e-843c-cc5877df5222",
+   "attributes": {
+    "country": {
+     "id": 643,
+     "val": "Россия"
+    },
+    "pasteurization": {
+     "id": 124,
+     "val": "Ультрапастеризованный"
+    },
+    "type": {
+     "id": 154,
+     "val": "Молоко"
+    },
+    "bonus_program": true,
+    "boxing": "тетра-пак",
+    "defatted": false,
+    "expiration": {
+     "val": 12,
+     "sub_type": "expiration",
+     "um": "мес",
+     "ui_um": "мес"
+    },
+    "fat": 3.2,
+    "logistics": {
+     "sub_type": "logistics",
+     "ui": {
+      "product": "",
+      "temperature": "0 ... +20",
+      "package": ""
+     },
+     "temperature": {
+      "min": 0,
+      "max": 20
+     },
+     "product": {},
+     "package": {}
+    },
+    "weight": {
+     "val": 1,
+     "sub_type": "weight",
+     "um": "л",
+     "ui_um": "л"
+    }
+   },
+   "favorite": false,
+   "tags": [],
+   "deliveryUnit": {
+    "um": "шт.",
+    "mult": 1
+   },
+   "markers": {
+    "top_sales": true
+   },
+   "price": 120.77,
+   "priceDetails": {
+    "amount": "120.77",
+    "currency": "RUB"
+   },
+   "has_case_sale": false,
+   "offer_with_min_price": {
+    "pricelist_id": 14442,
+    "uuid": "9ab747d5-ff8c-437e-843c-cc5877df5222",
+    "supplier_id": "11-00000000000000001767",
+    "supplier_display_name": "Мещерские Росы ТД",
+    "supplier_product_id": "d3caa837-5cd6-4204-b0ec-977f8b51e806",
+    "price": {
+     "delivery_prepaid": 120.77,
+     "pickup_prepaid": 120.77
+    },
+    "priceDetails": {
+     "amount": "120.77",
+     "currency": "RUB"
+    },
+    "pricelist_updated_date": "2026-12-01T15:00:33.05675+03:00",
+    "pricelist_for_compare": false,
+    "minOrderCost": 7000,
+    "minOrderCostDetails": {
+     "amount": "7000.00",
+     "currency": "RUB"
+    },
+    "deliveryUnit": {
+     "um": "упак (12 шт)",
+     "mult": 12
+    },
+    "deliveryInfo": {
+     "deliveryPriceData": {
+      "fixed": 0,
+      "fixedDetails": {
+       "amount": "0.00",
+       "currency": "RUB"
+      },
+      "delivery_price_type": "FIXED",
+      "order_cost": {}
+     },
+     "deliveryPriceDetails": {
+      "amount": "0.00",
+      "currency": "RUB"
+     },
+     "nearestDeliveryDate": "2026-12-03",
+     "supplierId": "11-00000000000000001767",
+     "nonWorkingDays": [],
+     "deliveryDays": {
+      "sunday": false,
+      "saturday": true,
+      "monday": true,
+      "tuesday": true,
+      "wednesday": true,
+      "thursday": true,
+      "friday": true
+     },
+     "needCard": false,
+     "unloading_terms": [
+      {
+       "name": "Разгрузка из машины, без заноса в точку",
+       "type": "NEAR_TRUCK"
+      }
+     ],
+     "orderReturnInfo": {
+      "type": "NOT_SUPPORT_RETURNS"
+     },
+     "bonusProgram": true,
+     "minOrderCost": 7000,
+     "minOrderCostDetails": {
+      "amount": "7000.00",
+      "currency": "RUB"
+     },
+     "order_limit": {},
+     "paymentInfo": {
+      "isCache": true,
+      "accountingSystem": "",
+      "payTypes": [
+       "CASHLESS",
+       "CREDIT_OFFLINE",
+       "CASH"
+      ],
+      "isCardOnDelivery": false,
+      "defermentPeriod": 0,
+      "isCacheless": true,
+      "isDefermentPayment": false,
+      "payInfos": [
+       {
+        "payType": "CREDIT_OFFLINE",
+        "isDeferment": false
+       },
+       {
+        "payType": "CASH",
+        "isDeferment": false
+       },
+       {
+        "payType": "CASHLESS",
+        "isDeferment": false
+       }
+      ],
+      "send_invoice_type": "MANUAL"
+     }
+    },
+    "taxationSystem": {
+     "vatTaxation": true,
+     "displayedName": "Общая система налогообложения",
+     "name": "GSV"
+    },
+    "supplier_user_rating": 4.59
+   },
+   "offers": {
+    "data": [
+     {
+      "pricelist_id": 14442,
+      "uuid": "9ab747d5-ff8c-437e-843c-cc5877df5222",
+      "supplier_id": "11-00000000000000001767",
+      "supplier_display_name": "Мещерские Росы ТД",
+      "supplier_product_id": "d3caa837-5cd6-4204-b0ec-977f8b51e806",
+      "price": {
+       "delivery_prepaid": 120.77,
+       "pickup_prepaid": 120.77
+      },
+      "priceDetails": {
+       "amount": "120.77",
+       "currency": "RUB"
+      },
+      "pricelist_updated_date": "2026-12-01T15:00:33.05675+03:00",
+      "pricelist_for_compare": false,
+      "minOrderCost": 7000,
+      "minOrderCostDetails": {
+       "amount": "7000.00",
+       "currency": "RUB"
+      },
+      "deliveryUnit": {
+       "um": "упак (12 шт)",
+       "mult": 12
+      },
+      "deliveryInfo": {
+       "deliveryPriceData": {
+        "fixed": 0,
+        "fixedDetails": {
+         "amount": "0.00",
+         "currency": "RUB"
+        },
+        "delivery_price_type": "FIXED",
+        "order_cost": {}
+       },
+       "deliveryPriceDetails": {
+        "amount": "0.00",
+        "currency": "RUB"
+       },
+       "nearestDeliveryDate": "2026-12-03",
+       "supplierId": "11-00000000000000001767",
+       "nonWorkingDays": [],
+       "deliveryDays": {
+        "sunday": false,
+        "saturday": true,
+        "monday": true,
+        "tuesday": true,
+        "wednesday": true,
+        "thursday": true,
+        "friday": true
+       },
+       "needCard": false,
+       "unloading_terms": [
+        {
+         "name": "Разгрузка из машины, без заноса в точку",
+         "type": "NEAR_TRUCK"
+        }
+       ],
+       "orderReturnInfo": {
+        "type": "NOT_SUPPORT_RETURNS"
+       },
+       "bonusProgram": true,
+       "minOrderCost": 7000,
+       "minOrderCostDetails": {
+        "amount": "7000.00",
+        "currency": "RUB"
+       },
+       "order_limit": {},
+       "paymentInfo": {
+        "isCache": true,
+        "accountingSystem": "",
+        "payTypes": [
+         "CASHLESS",
+         "CREDIT_OFFLINE",
+         "CASH"
+        ],
+        "isCardOnDelivery": false,
+        "defermentPeriod": 0,
+        "isCacheless": true,
+        "isDefermentPayment": false,
+        "payInfos": [
+         {
+          "payType": "CREDIT_OFFLINE",
+          "isDeferment": false
+         },
+         {
+          "payType": "CASH",
+          "isDeferment": false
+         },
+         {
+          "payType": "CASHLESS",
+          "isDeferment": false
+         }
+        ],
+        "send_invoice_type": "MANUAL"
+       }
+      },
+      "taxationSystem": {
+       "vatTaxation": true,
+       "displayedName": "Общая система налогообложения",
+       "name": "GSV"
+      },
+      "supplier_user_rating": 4.59
+     }
+    ],
+    "count": 1
+   }
+  }
+ ],
+ "order": [
+  {
+   "type": "rating",
+   "asc": false
+  },
+  {
+   "type": "id",
+   "asc": false
+  }
+ ]
+}

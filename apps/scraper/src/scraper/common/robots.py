@@ -26,11 +26,13 @@ def _compile(pattern: str) -> re.Pattern:
 @dataclass
 class RobotsRules:
     rules: list[Rule] = field(default_factory=list)
+    crawl_delay: float | None = None
 
     @classmethod
     def parse(cls, text: str, agent: str = "*") -> "RobotsRules":
         """Rules of the group for `agent` (case-insensitive), or of the `*` group if none."""
         groups: dict[str, list[Rule]] = {}
+        delays: dict[str, float] = {}
         current: list[str] = []
         in_rules = False
         for raw in text.splitlines():
@@ -52,7 +54,16 @@ class RobotsRules:
                 rule = Rule(key == "allow", value, _compile(value))
                 for name in current:
                     groups.setdefault(name, []).append(rule)
-        return cls(groups.get(agent.lower(), groups.get("*", [])))
+            elif key == "crawl-delay":
+                in_rules = True
+                try:
+                    delay = float(value)
+                except ValueError:
+                    continue
+                for name in current:
+                    delays[name] = delay
+        name = agent.lower() if agent.lower() in groups else "*"
+        return cls(groups.get(name, []), delays.get(name))
 
     def allowed(self, path: str) -> bool:
         """path: URL path with query, e.g. "/products/1/x?page=2"."""

@@ -108,6 +108,7 @@ def cmd_status(_: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="python -m scraper.productcenter")
     sub = parser.add_subparsers(dest="command", required=True)
 

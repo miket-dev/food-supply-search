@@ -35,6 +35,13 @@ uv run python -m scraper.productcenter crawl    # обход productcenter.ru (�
 #   --max-age-days 30, --delay 1.0, --user-agent "…"; код выхода 3 — сайт нас ограничил
 uv run python -m scraper.productcenter parse    # разобрать сохранённые карточки → offers
 uv run python -m scraper.productcenter status   # очередь обхода и сводка по предложениям
+uv run python -m scraper.napolke crawl          # napolke.ru: поставщики 11 регионов и их прайсы (~1 ч)
+#   --region <часть названия>, --limit N (прайсов), --max-age-days 7, --delay 1.0; НЕ для production
+uv run python -m scraper.napolke parse          # сохранённые ответы → marketplace_suppliers + offers
+uv run python -m scraper.napolke status
+bash scripts/download-rosstat.sh <файл.xlsx> ...  # таблицы цен Росстата в data/raw/rosstat/ (имена — с сайта)
+uv run python -m scraper.rosstat import --file ../../data/raw/rosstat/<файл>.xlsx [--file …] [--dry-run]
+#   последний месяц, только продукты и напитки, РФ / округа / регионы; заменяет данные своего вида
 
 # проверки перед передачей работы (из apps/scraper)
 uv run ruff check . && uv run ruff format --check . && uv run pytest
@@ -53,6 +60,10 @@ uv run pytest tests/test_rmsp_parse.py::test_ip_and_kfh   # один тест
 Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфиг —
 `apps/db/prisma.config.ts` (читает `.env` из корня). Новая миграция:
 `npm run db:migrate -- --name <имя>` — только на локальной базе (уроки 3–5).
+Если `migrate dev` в неинтерактивной среде отказывается из-за предупреждения (например, новый
+уникальный индекс), SQL генерируется так: `npx prisma migrate diff --from-config-datasource
+--to-schema prisma/schema.prisma --script > prisma/migrations/<дата>_<имя>/migration.sql`
+(из `apps/db`), затем `npm run db:deploy`; проверь SQL глазами.
 
 - Таблицы и колонки в БД — snake_case (`@@map` / `@map`), модели Prisma — PascalCase / camelCase.
   Так SQL из Python остаётся читаемым.
@@ -144,12 +155,27 @@ Prisma 7 + PostgreSQL. Схема — `apps/db/prisma/schema.prisma`, конфи
   (`BLOCK_MARKERS`) или повторных 429 обход **останавливается** (`BlockedError`, код выхода 3) —
   обход защиты не делаем. Если сайт начал ограничивать — вернуться к паузе 4 с и
   `BOT_USER_AGENT`.
+- **API площадки** (napolke): только методы, которые сайт сам вызывает без входа, и только
+  если robots.txt разрешает путь — правило не обходим подменой адреса (например, убирая
+  параметры). Служебные заголовки клиента — в пакете источника, личные cookie браузера — никогда.
+  Регион выбираем, как посетитель (адрес доставки в cookie сайта). Ответы проверяются
+  (`result == 0`, JSON), иначе обход останавливается (`ApiError`). `Crawler.post_json` — те же
+  паузы и проверки, что `fetch`; `Crawl-delay` из robots.txt поднимает паузу, но не снижает.
+- **Условия поставщиков площадок** — `marketplace_suppliers` (поставщик × регион: мин. заказ,
+  доставка, оплата, отсрочка, НДС, рейтинг, ИНН → `company_id`); `offers.marketplace_supplier_id`
+  ссылается на неё. У одной страницы товара может быть много предложений: уникальность
+  `offers (source_url, variant)`, `variant` = `<поставщик>@<регион>` (пусто для productcenter).
 - **Предложения и контакты:** `offers` — строка на карточку (`source_url` уникален) с полями
   происхождения (`source`, `source_url`, `fetched_at`, `raw_path`, `import_run_id`);
   пропавшие из каталога не удаляются, свежесть — `last_seen_at`. `company_id` — по ИНН из
   `companies`, иначе `NULL` (поставщика в `companies` не добавляем). `supplier_contacts` —
   публичные контакты (`supplier_key` = ИНН или страница поставщика), источник заменяет контакты
   поставщиков, которых видел. ИНН из карточки проверяется по контрольной сумме.
+- **Цены Росстата** (`market_prices`, FS-11): три вида (`consumer`, `producer_agri`,
+  `producer_industrial`), только последний месяц файла; импорт заменяет строки своего вида.
+  `price_per_kg` — только для кг / г / т. Регион Росстата → `companies.region_code` через
+  `rosstat/parse.py::region_key` (ключевое слово названия: «Республика Адыгея» и «АДЫГЕЯ
+  РЕСПУБЛИКА» → «адыгея»); города и строки «X (кроме Y)» не грузим. Связь с категориями — FS-20.
 - **XML из государственных источников:** парсить через `lxml` с выключенным разрешением сущностей
   и сетью (`resolve_entities=False, no_network=True`); большие файлы читать потоково через
   `iterparse`, очищая элементы по ходу.

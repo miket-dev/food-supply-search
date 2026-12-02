@@ -186,3 +186,44 @@ def test_raw_pages_are_gzipped(tmp_path):
     path = save_raw(tmp_path, "cards/1.html.gz", "<html>Пельмени</html>".encode())
     assert gzip.decompress(path.read_bytes()).decode() == "<html>Пельмени</html>"
     assert read_raw(path) == "<html>Пельмени</html>".encode()
+
+
+def test_crawl_delay_is_a_floor():
+    rules = RobotsRules.parse("User-agent: *\nCrawl-delay: 5\nDisallow: /page\n")
+    assert rules.crawl_delay == 5.0
+    site = Site({"/robots.txt": [(200, b"User-agent: *\nCrawl-delay: 5\n")]})
+    sleeps: list[float] = []
+    crawler = Crawler(
+        "https://example.ru",
+        transport=httpx.MockTransport(site),
+        sleep=sleeps.append,
+        clock=lambda: 0.0,
+        delay=1.0,
+        jitter=0,
+    )
+    crawler.load_robots()
+    assert crawler.delay == 5.0
+    fast_site = Site({"/robots.txt": [(200, b"User-agent: *\nCrawl-delay: 0.1\n")]})
+    slow = Crawler("https://example.ru", transport=httpx.MockTransport(fast_site), delay=2.0)
+    slow.load_robots()
+    assert slow.delay == 2.0  # never faster than our own pause
+
+
+def test_post_json_sends_body_and_headers():
+    seen = {}
+
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        seen["method"] = request.method
+        seen["body"] = request.content
+        seen["header"] = request.headers.get("x-app")
+        return httpx.Response(200, json={"ok": True})
+
+    crawler = Crawler(
+        "https://example.ru", transport=httpx.MockTransport(handler), sleep=lambda s: None
+    )
+    crawler.load_robots()
+    result = crawler.post_json("https://example.ru/api/x?lang=RU", {"a": 1}, {"X-App": "v3"})
+    assert result.status == 200
+    assert (seen["method"], seen["body"], seen["header"]) == ("POST", b'{"a":1}', "v3")

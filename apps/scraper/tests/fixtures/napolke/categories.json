@@ -1,0 +1,126 @@
+{
+ "result": 0,
+ "data": [
+  {
+   "id": 110,
+   "rootId": 107,
+   "name": "Сливочное масло, маргарины, спреды",
+   "ask18Plus": false,
+   "orderId": 0,
+   "seoName": "slivochnoe_maslo_margariny_spredy",
+   "allParentIds": [
+    0,
+    107
+   ],
+   "seoPages": 7,
+   "seoOrder": 1,
+   "visible": true
+  },
+  {
+   "id": 108,
+   "rootId": 107,
+   "name": "Молоко",
+   "ask18Plus": false,
+   "orderId": 0,
+   "seoName": "moloko",
+   "allParentIds": [
+    0,
+    107
+   ],
+   "seoTitle": "Купить молоко оптом от лучших производителей – низкие цены на молоко оптом для кофеен и магазинов",
+   "seoDescription": "Молоко оптом для кофеен и ресторанов. У нас вы можете купить молоко крупным и мелким оптом от ведущих производителей по выгодной цене. Опт молока в Москве, СПб и других городах РФ. Заказать молоко с доставкой, гарантией качества и доступными ценами.",
+   "seoH1": "Молоко",
+   "seoCanonicalURL": "https://napolke.ru/catalog/molochnye_produkty/moloko",
+   "seoPages": 2,
+   "seoOrder": 1,
+   "visible": true
+  },
+  {
+   "id": 148,
+   "rootId": 0,
+   "name": "Соки, воды, напитки",
+   "ask18Plus": false,
+   "orderId": 2,
+   "seoName": "soki_vody_napitki",
+   "allParentIds": [
+    0
+   ],
+   "seoTitle": "Соки и напитки оптом в Москве, СПб: купить от производителей и поставщиков с доставкой",
+   "seoCanonicalURL": "https://napolke.ru/catalog/soki_vody_napitki",
+   "seoPages": 11,
+   "seoOrder": 1,
+   "visible": true
+  },
+  {
+   "id": 121,
+   "rootId": 0,
+   "name": "Кондитерские изделия",
+   "ask18Plus": false,
+   "orderId": 3,
+   "seoName": "konditerskie_izdeliya",
+   "allParentIds": [
+    0
+   ],
+   "seoPages": 7,
+   "seoOrder": 1,
+   "visible": true
+  },
+  {
+   "id": 107,
+   "rootId": 0,
+   "name": "Молочные продукты, яйца",
+   "ask18Plus": false,
+   "orderId": 12,
+   "seoName": "molochnye_produkty",
+   "allParentIds": [
+    0
+   ],
+   "seoPages": 7,
+   "seoOrder": 1,
+   "visible": true
+  },
+  {
+   "id": 166,
+   "rootId": 0,
+   "name": "Табак, спички, зажигалки",
+   "ask18Plus": true,
+   "orderId": 29,
+   "seoName": "tabachnaya_produktsiya",
+   "allParentIds": [
+    0
+   ],
+   "seoPages": 7,
+   "seoOrder": 0,
+   "visible": true
+  },
+  {
+   "id": 1062,
+   "rootId": 0,
+   "name": "HoReCa",
+   "ask18Plus": false,
+   "orderId": 31,
+   "seoName": "horeca",
+   "allParentIds": [
+    0
+   ],
+   "seoPages": 7,
+   "seoOrder": 0,
+   "visible": true
+  },
+  {
+   "id": 417,
+   "rootId": 0,
+   "name": "Для кофейни",
+   "ask18Plus": false,
+   "orderId": 35,
+   "seoName": "dlya_kofeyni",
+   "allParentIds": [
+    0
+   ],
+   "seoTitle": "Продукты для кофейни оптом в Москве, СПб",
+   "seoPages": 7,
+   "seoOrder": 0,
+   "visible": true
+  }
+ ]
+}

@@ -13,6 +13,8 @@ from urllib.parse import urljoin, urlsplit
 
 from lxml import html
 
+from ..common.inn import valid_inn
+
 BASE_URL = "https://productcenter.ru"
 CARD_PATH = re.compile(r"^/products/(\d+)/[^/?#]+$")
 MAX_TEXT = 4000
@@ -137,23 +139,6 @@ def parse_price(raw: str | None) -> tuple[Decimal | None, str | None, str | None
     if value <= 0 or value >= Decimal("1e12"):
         return None, None, None
     return value, "RUB", match.group(2)
-
-
-def valid_inn(inn: str | None) -> bool:
-    """Check digits of a 10-digit (legal entity) or 12-digit (individual) ИНН."""
-    if not inn or not inn.isdigit() or len(inn) not in (10, 12):
-        return False
-    digits = [int(c) for c in inn]
-
-    def check(weights: list[int], upto: int) -> int:
-        return sum(w * d for w, d in zip(weights, digits[:upto], strict=True)) % 11 % 10
-
-    if len(inn) == 10:
-        return check([2, 4, 10, 3, 5, 9, 4, 6, 8], 9) == digits[9]
-    return (
-        check([7, 2, 4, 10, 3, 5, 9, 4, 6, 8], 10) == digits[10]
-        and check([3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8], 11) == digits[11]
-    )
 
 
 def _digits(value: str) -> int:

@@ -1,0 +1,296 @@
+{
+ "result": 0,
+ "data": {
+  "id": "11-00000000000000001767",
+  "name": "ООО \"ТД \"МЕЩЕРСКИЕ РОСЫ\"",
+  "ogrn": "1115029009050",
+  "inn": "5029155750",
+  "legalTaxId": "5029155750",
+  "legalTaxName": "INN",
+  "kpp": "502901001",
+  "displayName": "Мещерские Росы ТД",
+  "supplierDescription": "ООО ТД Мещерские Росы\n",
+  "logo": null,
+  "paymentInfo": {
+   "accountingSystem": "",
+   "payTypes": [
+    "CASHLESS",
+    "CASH",
+    "CREDIT_OFFLINE"
+   ],
+   "sendInvoiceType": "MANUAL",
+   "defermentPeriod": 0,
+   "isDefermentPayment": false,
+   "isCardOnDelivery": false,
+   "isCache": true,
+   "isCacheless": true,
+   "payInfos": [
+    {
+     "payType": "CASHLESS",
+     "provider": null,
+     "defermentPeriod": null,
+     "isDeferment": false,
+     "defermentPaymentId": 0,
+     "defermentPaymentCost": null
+    },
+    {
+     "payType": "CREDIT_OFFLINE",
+     "provider": null,
+     "defermentPeriod": null,
+     "isDeferment": false,
+     "defermentPaymentId": 0,
+     "defermentPaymentCost": null
+    },
+    {
+     "payType": "CASH",
+     "provider": null,
+     "defermentPeriod": null,
+     "isDeferment": false,
+     "defermentPaymentId": 0,
+     "defermentPaymentCost": null
+    }
+   ]
+  },
+  "categories": [
+   {
+    "id": 1398,
+    "rootId": 1396,
+    "name": "Напитки, газировка, лимонады",
+    "keywords": [
+     "напитки",
+     "лимонады",
+     "газировка"
+    ],
+    "ask18Plus": false,
+    "orderId": 0,
+    "icon": null,
+    "seoName": "napitki_gazirovka_limonady",
+    "seoPages": 7,
+    "seoOrder": 0,
+    "isVisible": true
+   },
+   {
+    "id": 127,
+    "rootId": 125,
+    "name": "Растительные масла",
+    "keywords": [
+     "растительное",
+     "масла",
+     "масло",
+     "растительные"
+    ],
+    "ask18Plus": false,
+    "orderId": 0,
+    "icon": null,
+    "seoName": "rastitelnye_masla",
+    "seoTitle": "Масло растительное оптом от производителей",
+    "seoCanonicalURL": "https://napolke.ru/catalog/bakaleya/rastitelnye_masla",
+    "seoPages": 7,
+    "seoOrder": 1,
+    "isVisible": true
+   }
+  ],
+  "pricelist": {
+   "id": null,
+   "supplierId": null,
+   "name": null,
+   "enabled": true,
+   "pricelistGeo": [
+    {
+     "geoId": "baa7a8bf-0de5-46b5-a7a0-72e9d7fda1ce",
+     "geo": {
+      "id": null,
+      "address": "г Москва",
+      "longitude": null,
+      "latitude": null,
+      "geoLevelFirst": "0c5b2444-70a0-4932-980c-b4dc0d3f02b5",
+      "geoLevelSecond": null,
+      "geoLevelThird": "0c5b2444-70a0-4932-980c-b4dc0d3f02b5",
+      "region": null,
+      "area": null,
+      "locality": null,
+      "street": null,
+      "house": null,
+      "timezone": null,
+      "country": 643,
+      "countryName": null
+     },
+     "minOrderCost": 7000,
+     "minOrderCostDetails": {
+      "amount": "7000.00",
+      "currency": "RUB"
+     },
+     "labelBasedMinOrderCost": {},
+     "labelBasedMinOrderCostDetails": {},
+     "orderBasedMinOrderCost": {},
+     "orderBasedMinOrderCostDetails": {},
+     "deliveryPrice": 0,
+     "deliveryPriceDetails": {
+      "amount": "0.00",
+      "currency": "RUB"
+     },
+     "orderCostDeliveryPrice": {},
+     "orderCostDeliveryPriceDetails": {},
+     "deliveryDays": null,
+     "deliveryPeriod": null,
+     "orderAcceptanceDays": {
+      "sunday": {
+       "isWork": false,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "saturday": {
+       "isWork": false,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "tuesday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "16:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "wednesday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "16:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "thursday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "16:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "friday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "16:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "monday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "16:00",
+       "beginTime": null,
+       "endTime": null
+      }
+     },
+     "deliveryTime": {
+      "sunday": {
+       "isWork": false,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "saturday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "tuesday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "wednesday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "thursday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "friday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      },
+      "monday": {
+       "isWork": true,
+       "from": "09:00",
+       "to": "18:00",
+       "beginTime": null,
+       "endTime": null
+      }
+     },
+     "deliveryOffset": 1,
+     "maxDeliveryDays": null,
+     "deliveryRegionImageURL": null,
+     "orderAcceptNotWorkingDays": [],
+     "orderDeliveryNotWorkingDays": [],
+     "geoRegionImage": [],
+     "fullRegion": true,
+     "polygon": null,
+     "deliveryPriceInfo": {
+      "fixedDetails": {
+       "amount": "0.00",
+       "currency": "RUB"
+      },
+      "fixed": 0,
+      "delivery_price_type": "FIXED"
+     },
+     "deliveryPriceData": {
+      "fixedDetails": {
+       "amount": "0.00",
+       "currency": "RUB"
+      },
+      "fixed": 0,
+      "delivery_price_type": "FIXED"
+     },
+     "unloading_terms": [
+      {
+       "type": "NEAR_TRUCK",
+       "name": "Разгрузка из машины, без заноса в точку",
+       "cost_to_tradepoint": null,
+       "cost_to_tradepoint_details": null,
+       "cost_to_floor": null,
+       "cost_to_floor_details": null
+      }
+     ]
+    }
+   ],
+   "showRules": null,
+   "updatedDate": null,
+   "currency": null,
+   "isLegal": false,
+   "isIndividual": false,
+   "isThreePl": false
+  },
+  "userRating": 4.59,
+  "returnPolicy": "Возврат товара ненадлежащего или надлежащего качества выполняется в момент приемки товара. Возврат товара после приемки осуществляется в соответствии с договором поставки, если в нём имеется пункт о возврате товара.",
+  "threePL": false,
+  "bonusProgram": true,
+  "edoName": null,
+  "taxationSystem": {
+   "name": "GSV",
+   "displayedName": "Общая система налогообложения",
+   "vatTaxation": true
+  },
+  "legalMarks": [
+   "HONEST_SIGN",
+   "MERCURY"
+  ]
+ }
+}

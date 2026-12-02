@@ -1,0 +1,196 @@
+{
+ "result": 0,
+ "data": [
+  {
+   "id": "11-00000000000000004814",
+   "displayName": "Лидер Маркет",
+   "tradepointTypes": [
+    1,
+    2
+   ],
+   "logo": null,
+   "edoName": null,
+   "minOrderCost": 20000,
+   "minOrderCostDetails": {
+    "amount": "20000.00",
+    "currency": "RUB"
+   },
+   "supplier_user_rating": null,
+   "taxationSystem": {
+    "name": "SSV",
+    "displayedName": "Упрощенная система налогообложения",
+    "vatTaxation": false
+   },
+   "deliveryInfo": {
+    "supplierId": "11-00000000000000004814",
+    "orderReturnInfo": {
+     "type": "NOT_SUPPORT_RETURNS"
+    },
+    "bonusProgram": false,
+    "minOrderCostDetails": {
+     "amount": "20000.00",
+     "currency": "RUB"
+    },
+    "deliveryPriceDetails": {
+     "amount": "0.00",
+     "currency": "RUB"
+    },
+    "deliveryPriceData": {
+     "fixedDetails": {
+      "amount": "0.00",
+      "currency": "RUB"
+     },
+     "fixed": 0,
+     "delivery_price_type": "FIXED"
+    },
+    "nearestDeliveryDate": "2026-12-04",
+    "nonWorkingDays": [],
+    "deliveryDays": {
+     "sunday": true,
+     "saturday": true,
+     "tuesday": true,
+     "wednesday": true,
+     "thursday": true,
+     "friday": true,
+     "monday": true
+    },
+    "needCard": false,
+    "unloading_terms": [
+     {
+      "cost_to_tradepoint": null,
+      "name": "Разгрузка из машины, без заноса в точку",
+      "cost_to_tradepoint_details": null,
+      "cost_to_floor": null,
+      "cost_to_floor_details": null,
+      "type": "NEAR_TRUCK"
+     }
+    ],
+    "minOrderCost": 20000,
+    "order_limit": {
+     "min_sku_count": null
+    },
+    "paymentInfo": {
+     "isCache": true,
+     "accountingSystem": "",
+     "payTypes": [
+      "CASHLESS",
+      "CASH"
+     ],
+     "isCardOnDelivery": false,
+     "defermentPeriod": 0,
+     "isCacheless": true,
+     "isDefermentPayment": false,
+     "payInfos": [
+      {
+       "payType": "CASHLESS",
+       "isDeferment": false
+      },
+      {
+       "payType": "CASH",
+       "isDeferment": false
+      }
+     ],
+     "send_invoice_type": "MANUAL"
+    }
+   }
+  },
+  {
+   "id": "11-00000000000000001767",
+   "displayName": "Мещерские Росы ТД",
+   "tradepointTypes": [
+    1,
+    2
+   ],
+   "logo": null,
+   "edoName": null,
+   "minOrderCost": 7000,
+   "minOrderCostDetails": {
+    "amount": "7000.00",
+    "currency": "RUB"
+   },
+   "supplier_user_rating": 4.59,
+   "taxationSystem": {
+    "name": "GSV",
+    "displayedName": "Общая система налогообложения",
+    "vatTaxation": true
+   },
+   "deliveryInfo": {
+    "supplierId": "11-00000000000000001767",
+    "orderReturnInfo": {
+     "type": "NOT_SUPPORT_RETURNS"
+    },
+    "bonusProgram": true,
+    "minOrderCostDetails": {
+     "amount": "7000.00",
+     "currency": "RUB"
+    },
+    "deliveryPriceDetails": {
+     "amount": "0.00",
+     "currency": "RUB"
+    },
+    "deliveryPriceData": {
+     "fixedDetails": {
+      "amount": "0.00",
+      "currency": "RUB"
+     },
+     "fixed": 0,
+     "delivery_price_type": "FIXED"
+    },
+    "nearestDeliveryDate": "2026-12-03",
+    "nonWorkingDays": [],
+    "deliveryDays": {
+     "sunday": false,
+     "saturday": true,
+     "tuesday": true,
+     "wednesday": true,
+     "thursday": true,
+     "friday": true,
+     "monday": true
+    },
+    "needCard": false,
+    "unloading_terms": [
+     {
+      "cost_to_tradepoint": null,
+      "name": "Разгрузка из машины, без заноса в точку",
+      "cost_to_tradepoint_details": null,
+      "cost_to_floor": null,
+      "cost_to_floor_details": null,
+      "type": "NEAR_TRUCK"
+     }
+    ],
+    "minOrderCost": 7000,
+    "order_limit": {
+     "min_sku_count": null
+    },
+    "paymentInfo": {
+     "isCache": true,
+     "accountingSystem": "",
+     "payTypes": [
+      "CASHLESS",
+      "CASH",
+      "CREDIT_OFFLINE"
+     ],
+     "isCardOnDelivery": false,
+     "defermentPeriod": 0,
+     "isCacheless": true,
+     "isDefermentPayment": false,
+     "payInfos": [
+      {
+       "payType": "CREDIT_OFFLINE",
+       "isDeferment": false
+      },
+      {
+       "payType": "CASHLESS",
+       "isDeferment": false
+      },
+      {
+       "payType": "CASH",
+       "isDeferment": false
+      }
+     ],
+     "send_invoice_type": "MANUAL"
+    }
+   }
+  }
+ ]
+}

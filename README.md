@@ -112,3 +112,34 @@ uv run python -m scraper.productcenter status              # сводка
 перезапускать без обращения к сайту. Предложения пишутся в `offers` (с ссылкой на карточку и
 датой получения), публичные контакты — в `supplier_contacts`; поставщик сверяется с
 `companies` по ИНН.
+
+## Цены поставщиков: napolke.ru — не для production
+
+> **Только для тестового задания.** Условия napolke.ru не разрешают использовать контент сайта
+> вне сервиса. Данные доступны только авторизованным пользователям прототипа и удаляются после
+> сдачи. Для production нужно разрешение площадки или лицензия.
+
+Оптовый маркетплейс дистрибьюторов: прайсы ~240 поставщиков в 11 регионах с ценой за единицу,
+кратностью упаковки и условиями поставщика (мин. заказ, доставка, оплата). У поставщиков есть
+ИНН — они сверяются с `companies`.
+
+```bash
+cd apps/scraper
+uv run python -m scraper.napolke crawl     # ~1 ч; повторный запуск пропускает свежие прайсы
+uv run python -m scraper.napolke parse     # → marketplace_suppliers, offers
+uv run python -m scraper.napolke status
+```
+
+## Ориентир рынка: цены Росстата
+
+Средние потребительские цены и цены производителей (сельхозпродукция, пищевая промышленность) за
+последний месяц — по России, округам и регионам. Это «коридор»: оптовая цена обычно между ценой
+производителей и ценой в магазине.
+
+```bash
+bash scripts/download-rosstat.sh sred_potreb_cen_10-2026.xlsx cena_sx_09-2026.xlsx Proizvoditeli_Cena_09-2026.xlsx
+cd apps/scraper
+uv run python -m scraper.rosstat import --file ../../data/raw/rosstat/sred_potreb_cen_10-2026.xlsx   --file ../../data/raw/rosstat/cena_sx_09-2026.xlsx --file ../../data/raw/rosstat/Proizvoditeli_Cena_09-2026.xlsx
+```
+
+Имена файлов меняются каждый месяц — актуальные на https://rosstat.gov.ru/statistics/price.

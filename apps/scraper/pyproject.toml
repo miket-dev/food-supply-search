@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.29.0",
     "lxml>=6.2.1",
+    "openpyxl>=3.1.5",
     "psycopg[binary]>=3.3.9",
     "python-dotenv>=1.2.4",
 ]

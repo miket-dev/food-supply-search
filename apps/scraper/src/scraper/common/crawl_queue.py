@@ -38,6 +38,18 @@ def enqueue(
     return new
 
 
+def fresh(conn: psycopg.Connection, url: str, max_age_days: int) -> bool:
+    """True if the URL was fetched successfully less than max_age_days ago."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT 1 FROM crawl_pages
+                WHERE url = %s AND status = 'done'
+                  AND fetched_at >= now() - make_interval(days => %s)""",
+            (url, max_age_days),
+        )
+        return cur.fetchone() is not None
+
+
 def due_cards(
     conn: psycopg.Connection, source: str, max_age_days: int, limit: int | None
 ) -> list[QueuedPage]:

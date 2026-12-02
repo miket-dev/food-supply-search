@@ -81,7 +81,7 @@ WITH up AS (
            s.supplier_inn, s.supplier_ogrn, s.supplier_url, s.edited_at, s.fetched_at,
            s.raw_path, s.last_seen_at, c.id, %(run_id)s, s.last_seen_at, now()
       FROM stage_offers s LEFT JOIN companies c ON c.inn = s.supplier_inn
-    ON CONFLICT (source_url) DO UPDATE SET
+    ON CONFLICT (source_url, variant) DO UPDATE SET
         external_id = EXCLUDED.external_id, title = EXCLUDED.title,
         category = EXCLUDED.category, category_path = EXCLUDED.category_path,
         price_from = EXCLUDED.price_from, price_text = EXCLUDED.price_text,

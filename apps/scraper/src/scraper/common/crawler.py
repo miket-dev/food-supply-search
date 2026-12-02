@@ -114,6 +114,9 @@ class Crawler:
         result = self._get(self.base_url + "/robots.txt")
         if result.status == 200:
             self.robots = RobotsRules.parse(result.body.decode("utf-8", "replace"))
+            # Crawl-delay is a floor for our pause, never a reason to go faster.
+            if self.robots.crawl_delay and self.robots.crawl_delay > self.delay:
+                self.delay = self.robots.crawl_delay
         elif result.status < 400 or result.status >= 500:
             raise RuntimeError(f"robots.txt: unexpected HTTP {result.status}")
 
@@ -137,18 +140,29 @@ class Crawler:
 
     # --- fetching ---------------------------------------------------------------------------
 
-    def fetch(self, url: str) -> FetchResult:
+    def fetch(self, url: str, headers: dict[str, str] | None = None) -> FetchResult:
         """GET an allowed URL. Returns any final status (200, 404, ...) except blocking signs,
         which raise BlockedError; 429 / 5xx / network errors are retried first."""
         self.check_allowed(url)
-        return self._get(url)
+        return self._send("GET", url, None, headers)
+
+    def post_json(self, url: str, body: dict, headers: dict[str, str] | None = None) -> FetchResult:
+        """POST a JSON body to an allowed URL (a marketplace's public catalog API), with the same
+        pauses, retries and blocking checks as fetch()."""
+        self.check_allowed(url)
+        return self._send("POST", url, body, headers)
 
     def _get(self, url: str) -> FetchResult:
+        return self._send("GET", url, None, None)
+
+    def _send(
+        self, method: str, url: str, body: dict | None, headers: dict[str, str] | None
+    ) -> FetchResult:
         attempt = 0
         while True:
             self._wait()
             try:
-                result = self._request(url)
+                result = self._request(method, url, body, headers)
             except httpx.TransportError:
                 if attempt >= self.retries:
                     raise
@@ -169,19 +183,21 @@ class Crawler:
                 continue
             return result
 
-    def _request(self, url: str) -> FetchResult:
+    def _request(
+        self, method: str, url: str, body: dict | None, headers: dict[str, str] | None
+    ) -> FetchResult:
         self.requests += 1
-        with self.client.stream("GET", url) as response:
+        with self.client.stream(method, url, json=body, headers=headers) as response:
             if response.is_redirect:
                 target = self.absolute(response.headers.get("location", ""))
                 # Redirects are reported, not followed: the caller decides (and robots applies).
                 return FetchResult(target, response.status_code, b"")
-            body = bytearray()
+            data = bytearray()
             for chunk in response.iter_bytes():
-                body.extend(chunk)
-                if len(body) > self.max_bytes:
+                data.extend(chunk)
+                if len(data) > self.max_bytes:
                     raise httpx.TransportError(f"response larger than {self.max_bytes} bytes")
-            return FetchResult(url, response.status_code, bytes(body))
+            return FetchResult(url, response.status_code, bytes(data))
 
     def _wait(self) -> None:
         now = self._clock()
